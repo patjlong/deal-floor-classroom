@@ -4,7 +4,7 @@ Created for a JMU strategic management class. Run time is about 18 minutes. The 
 
 ## Before students arrive
 
-1. Follow the [setup steps](../README.md#download-and-run), connect the projector, and open the presenter at the LAN address of the computer running the game. Start a **New game** or **Start** for a fresh group. Use **Resume** if recovering a room that already has students in it.
+1. Follow the [setup steps](SETUP.md#download), connect the projector, and open the presenter at the LAN address of the computer running the game. Start a **New game** or **Start** for a fresh group. Use **Resume** if recovering a room that already has students in it.
 2. Test the QR with a second device. Make sure that it opens the group picker and **How to play**. On Windows, `Win + P` → **Duplicate** mirrors the projector. `F` toggles fullscreen and `V` mutes the game.
 3. Leave the QR visible during arrival. Keep bots off for class. With exactly two real phones in two claimed groups, **Auto-fill on Next** may appear. Turn it off for class. Leave it on to rehearse with two people and fill empty teams automatically.
 
