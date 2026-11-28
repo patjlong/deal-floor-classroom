@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Deal Floor: phone screens</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --s: 0.7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0B0A1F; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 12px 20px; background: rgba(11,10,31,.95); border-bottom: 1px solid rgba(255,255,255,.14); }
+  header h1 { margin: 0; font-size: 20px; }
+  header label { display: flex; gap: 8px; align-items: center; color: #B9B3E6; font-size: 14px; }
+  h2 { margin: 28px 20px 8px; font-size: 16px; letter-spacing: .12em; text-transform: uppercase; color: #F5C451; }
+  .grid { display: flex; flex-wrap: wrap; gap: 20px; padding: 8px 20px 24px; }
+  figure { margin: 0; width: calc(390px * var(--s)); }
+  .frame { width: calc(390px * var(--s)); height: calc(844px * var(--s)); border-radius: 22px; overflow: hidden; border: 2px solid rgba(255,255,255,.18); background: #000; position: relative; }
+  iframe { width: 390px; height: 844px; border: 0; transform: scale(var(--s)); transform-origin: 0 0; display: block; }
+  figcaption { margin-top: 6px; display: flex; justify-content: space-between; font-size: 13px; color: #B9B3E6; }
+  figcaption a { color: #F5C451; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Phone screens (390 x 844)</h1>
+  <label>Scale <input id="scale" type="range" min="0.4" max="1" step="0.05" value="0.7"></label>
+  <span id="count" style="color:#B9B3E6"></span>
+</header>
+<div id="root"></div>
+<script type="module">
+import * as DATA from '../shared/data.js';
+import { demoPhoneViews } from '../shared/engine.js';
+import { EXTRA_DEMOS } from './demo-names.js';
+
+const views = demoPhoneViews(DATA);
+const all = Object.keys(views);
+const pick = (re) => all.filter((n) => re.test(n));
+const groups = [
+  ['Join', ['entry', 'entry-typing', 'connecting', 'not-found', 'group', 'pick', 'pick-sheet', 'waitpick']],
+  ['Team and roles', ['role-reveal', 'role-reveal-multi', 'team-joined', 'intel-ceo', 'intel-cfo', 'intel-dd', 'check-sheet', 'intel-integ', 'intel-board', 'intel-merged', 'intel-all']],
+  ['Deal window', ['floor', 'propose-company', 'propose-kind', 'propose-ally', 'vote', 'vote-incoming', 'waiting', 'deal-done', 'reconnecting']],
+  ['Reveal', ['eyes-up', 'my-result', 'my-result-meh', 'my-result-failed', 'my-result-blocked', 'my-result-solo']],
+  ['Drill and wrap', ['drill-intro', 'drill-acquire', 'drill-merge', 'drill-ally', 'drill-final', 'drill-locked', 'drill-sent', 'wrap']],
+];
+const known = new Set(groups.flatMap((g) => g[1]));
+const rest = [...all, ...EXTRA_DEMOS].filter((n) => !known.has(n));
+if (rest.length) groups.push(['More', rest]);
+
+const root = document.getElementById('root');
+const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => {
+  if (e.isIntersecting) { const f = e.target; if (!f.src) f.src = f.dataset.src; io.unobserve(f); }
+}), { rootMargin: '400px' }) : null;
+let n = 0;
+for (const [title, names] of groups) {
+  const h2 = document.createElement('h2'); h2.textContent = title; root.append(h2);
+  const grid = document.createElement('div'); grid.className = 'grid'; root.append(grid);
+  for (const name of names) {
+    const url = 'index.html?demo=' + name;
+    const fig = document.createElement('figure');
+    fig.innerHTML = '<div class="frame"><iframe title="' + name + '"></iframe></div><figcaption><span>' + name + '</span><a href="' + url + '" target="_blank" rel="noopener">open</a></figcaption>';
+    const fr = fig.querySelector('iframe');
+    fr.dataset.src = url;
+    if (io) io.observe(fr); else fr.src = url;
+    grid.append(fig); n++;
+  }
+}
+document.getElementById('count').textContent = n + ' screens';
+const s = document.getElementById('scale');
+s.addEventListener('input', () => document.documentElement.style.setProperty('--s', s.value));
+</script>
+</body>
+</html>

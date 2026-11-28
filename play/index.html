@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0A1F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>The Deal Floor</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="play.css">
+<!-- Fetch the whole module graph at once: on a slow phone network each import level would cost another round trip. -->
+<link rel="modulepreload" href="play.js">
+<link rel="modulepreload" href="ui.js">
+<link rel="modulepreload" href="art.js">
+<link rel="modulepreload" href="screens.js">
+<link rel="modulepreload" href="intel.js">
+<link rel="modulepreload" href="logic.js">
+<link rel="modulepreload" href="../shared/data.js">
+<link rel="modulepreload" href="../shared/client.js">
+</head>
+<body>
+<div id="app" aria-live="polite">
+  <div class="scroll"><div class="screen center"><div class="spin-wrap"><div class="spinner"></div><p>Loading...</p></div></div></div>
+</div>
+<dialog id="phoneHelp" aria-labelledby="phoneHelpTitle">
+  <form method="dialog">
+    <div class="help-heading">
+      <h1 id="phoneHelpTitle">How to play</h1>
+      <button class="help-close" type="submit" aria-label="Close directions">×</button>
+    </div>
+    <ol>
+      <li><b>Join your group.</b> Tap its discussion-group number. The first person in picks the company for everyone.</li>
+      <li><b>Share your intel.</b> CEO sees strategy. CFO sees prices. Diligence checks risks. Integration sees fit. Board watches regulators. A small team may get several role tabs.</li>
+      <li><b>Make one deal.</b> Choose a company, then Buy, Merge, or Team up. Discuss your intel and vote when prompted. To accept another team's offer, tap Accept on its card.</li>
+      <li><b>Stay on this page.</b> Your deal result and exam drill appear here automatically. In the drill, pick one reason for and one against each option before submitting a final choice.</li>
+    </ol>
+    <button class="btn primary" type="submit">Back to game</button>
+  </form>
+</dialog>
+<noscript><p style="color:#fff;padding:24px">This game needs JavaScript.</p></noscript>
+<script type="module" src="play.js"></script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+{
+  "motion.buy": {
+    "file": "motion/buy.webm",
+    "w": 1280,
+    "h": 720,
+    "dur": 2.0,
+    "loop": false,
+    "alpha": true
+  },
+  "motion.merge": {
+    "file": "motion/merge.webm",
+    "w": 1280,
+    "h": 720,
+    "dur": 2.1,
+    "loop": false,
+    "alpha": true
+  },
+  "motion.ally": {
+    "file": "motion/ally.webm",
+    "w": 1280,
+    "h": 720,
+    "dur": 2.1,
+    "loop": false,
+    "alpha": true
+  },
+  "motion.blocked": {
+    "file": "motion/blocked.webm",
+    "w": 1280,
+    "h": 720,
+    "dur": 1.9,
+    "loop": false,
+    "alpha": true
+  },
+  "motion.stamp": {
+    "file": "motion/stamp.webm",
+    "w": 1280,
+    "h": 720,
+    "dur": 1.9,
+    "loop": false,
+    "alpha": true
+  },
+  "motion.confetti": {
+    "file": "motion/confetti.webm",
+    "w": 1280,
+    "h": 720,
+    "dur": 2.3,
+    "loop": false,
+    "alpha": true
+  },
+  "motion.cardflip": {
+    "file": "motion/cardflip.webm",
+    "w": 1280,
+    "h": 720,
+    "dur": 1.9,
+    "loop": false,
+    "alpha": true
+  },
+  "motion.intro": {
+    "file": "motion/intro.mp4",
+    "w": 1920,
+    "h": 1080,
+    "dur": 6.0,
+    "loop": false,
+    "alpha": false
+  },
+  "motion.stage": {
+    "file": "motion/stage.mp4",
+    "w": 1920,
+    "h": 1080,
+    "dur": 11.0,
+    "loop": true,
+    "alpha": false
+  },
+  "motion.can.pepsico": {
+    "file": "motion/can-pepsico.webm",
+    "w": 512,
+    "h": 512,
+    "dur": 3.0,
+    "loop": true,
+    "alpha": true
+  },
+  "motion.can.poppi": {
+    "file": "motion/can-poppi.webm",
+    "w": 512,
+    "h": 512,
+    "dur": 3.0,
+    "loop": true,
+    "alpha": true
+  },
+  "motion.can.olipop": {
+    "file": "motion/can-olipop.webm",
+    "w": 512,
+    "h": 512,
+    "dur": 3.0,
+    "loop": true,
+    "alpha": true
+  },
+  "motion.can.celsius": {
+    "file": "motion/can-celsius.webm",
+    "w": 512,
+    "h": 512,
+    "dur": 3.0,
+    "loop": true,
+    "alpha": true
+  },
+  "motion.can.liquid-death": {
+    "file": "motion/can-liquid-death.webm",
+    "w": 512,
+    "h": 512,
+    "dur": 3.0,
+    "loop": true,
+    "alpha": true
+  }
+}

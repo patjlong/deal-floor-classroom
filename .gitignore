@@ -1,0 +1,12 @@
+node_modules/
+public/
+.local-state/
+.wrangler/
+.env
+.env.*
+.dev.vars*
+*.sqlite*
+*.log
+playwright-report/
+test-results/
+docs/screens/

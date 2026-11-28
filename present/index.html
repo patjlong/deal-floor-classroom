@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Deal Floor</title>
+<link rel="stylesheet" href="present.css">
+<script>/* the desktop shortcut (?go=1) goes straight to the QR: never flash "Press any key to start" first */ if (/[?&]go=1(&|$)/.test(location.search)) document.documentElement.classList.add('go1');</script>
+<script defer src="../assets/vendor/gsap.min.js"></script>
+<script defer src="../assets/vendor/qrcode.min.js"></script>
+<script defer type="module" src="present.js"></script>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage" class="sc-stage">
+    <div id="bg"><div class="bgimg a"></div><div class="bgimg b"></div><div class="beams"></div><div class="strip top"></div><div class="strip bot"></div><div class="vig"></div></div>
+    <div id="screen"></div>
+    <div id="fx"></div>
+    <div id="motion"></div>
+    <div id="wipe"></div>
+    <div id="pausebox" hidden><div><b>PAUSED</b><span>Press P to restart the clock</span></div></div>
+    <div id="banner" hidden></div>
+    <div id="corner-l"></div>
+    <div id="hint"></div>
+    <div id="toast"></div>
+    <div id="joinbox" hidden></div>
+    <div id="manual" hidden></div>
+    <button id="rehearsalFill" class="chipbtn" type="button" aria-pressed="true" hidden>Auto-fill on Next: On</button>
+    <button id="endGame" class="chipbtn" type="button" hidden>End game &amp; exit</button>
+    <div id="start">
+      <video id="introv" muted playsinline hidden></video>
+      <div class="st-center">
+        <div id="st-mark"></div>
+        <h1 class="st-title" aria-label="The Deal Floor"><span>T</span><span>H</span><span>E</span><span class="sp"></span><span>D</span><span>E</span><span>A</span><span>L</span><span class="sp"></span><span>F</span><span>L</span><span>O</span><span>O</span><span>R</span></h1>
+        <div class="st-sub">Buy. Merge. Team up. Your call.</div>
+        <button id="startBtn" type="button">START</button>
+        <div class="st-hint">Press any key to start</div>
+      </div>
+      <div id="st-choice" hidden>
+        <h2 id="ch-title"></h2>
+        <p id="ch-sub"></p>
+        <div class="ch-btns">
+          <button id="ch-resume" type="button"></button>
+          <button id="ch-new" type="button">New game</button>
+        </div>
+        <small id="ch-keys"><kbd>Esc</kbd> back</small>
+      </div>
+      <div class="st-foot">
+        <button id="practiceStart" class="chipbtn" type="button">Practice with bots</button>
+        <button id="newGame" class="chipbtn dim" type="button">New game</button>
+        <span id="resumeInfo"></span>
+      </div>
+    </div>
+  </div>
+  <dialog id="endDialog" aria-labelledby="endTitle" aria-describedby="endDescription">
+    <form method="dialog">
+      <h2 id="endTitle">End this game?</h2>
+      <p id="endDescription">Student phones will show Game ended. Your next game opens with a fresh room code.</p>
+      <div class="end-actions">
+        <button class="chipbtn" value="cancel" autofocus>Keep open</button>
+        <button class="chipbtn" value="end">End game &amp; exit</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+</body>
+</html>

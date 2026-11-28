@@ -1,0 +1,492 @@
+{
+  "bg.stage": {
+    "file": "art/bg-stage.webp",
+    "w": 1920,
+    "h": 1080,
+    "desc": "Wide trading-floor arena at night, ticker light strips, spotlights, empty center for UI",
+    "thumb": "art/thumb/bg-stage.webp"
+  },
+  "bg.phone": {
+    "file": "art/bg-phone.webp",
+    "w": 1080,
+    "h": 1920,
+    "desc": "Same world, vertical, darker and calmer so text stays readable",
+    "thumb": "art/thumb/bg-phone.webp"
+  },
+  "bg.reveal": {
+    "file": "art/bg-reveal.webp",
+    "w": 1920,
+    "h": 1080,
+    "desc": "Spotlight on a center stage, dramatic, empty center",
+    "thumb": "art/thumb/bg-reveal.webp"
+  },
+  "co.pepsico": {
+    "file": "art/co-pepsico.png",
+    "w": 768,
+    "h": 768,
+    "desc": "Pepsi cola can and Doritos Nacho Cheese bag with tortilla chips",
+    "thumb": "art/thumb/co-pepsico.webp",
+    "marks": [
+      {
+        "src": "https://commons.wikimedia.org/wiki/File:Pepsi_2023.svg",
+        "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply."
+      },
+      {
+        "src": "https://www.pepsico.com/brands",
+        "license": "PepsiCo brand mark. PepsiCo terms identify logos as protected content."
+      }
+    ]
+  },
+  "co.poppi": {
+    "file": "art/co-poppi.png",
+    "w": 768,
+    "h": 768,
+    "desc": "Poppi Raspberry Rose-style pink soda can with raspberries",
+    "thumb": "art/thumb/co-poppi.webp"
+  },
+  "co.coca-cola": {
+    "file": "art/co-coca-cola.png",
+    "w": 768,
+    "h": 768,
+    "desc": "Coca-Cola Original Taste contour glass bottle with red label",
+    "thumb": "art/thumb/co-coca-cola.webp"
+  },
+  "co.olipop": {
+    "file": "art/co-olipop.png",
+    "w": 768,
+    "h": 768,
+    "desc": "OLIPOP Strawberry Vanilla-style pink can with strawberry and vanilla blossom",
+    "thumb": "art/thumb/co-olipop.webp"
+  },
+  "co.celsius": {
+    "file": "art/co-celsius.png",
+    "w": 768,
+    "h": 768,
+    "desc": "CELSIUS Sparkling Orange-style slim silver can",
+    "thumb": "art/thumb/co-celsius.webp"
+  },
+  "co.liquid-death": {
+    "file": "art/co-liquid-death.png",
+    "w": 768,
+    "h": 768,
+    "desc": "Liquid Death Mountain Water-style gold and silver tallboy",
+    "thumb": "art/thumb/co-liquid-death.webp"
+  },
+  "co.dutch-bros": {
+    "file": "art/co-dutch-bros.png",
+    "w": 768,
+    "h": 768,
+    "desc": "Dutch Bros Golden Eagle-style iced coffee in a clear drive-thru cup",
+    "thumb": "art/thumb/co-dutch-bros.webp",
+    "marks": [
+      {
+        "src": "https://www.dutchbros.com/",
+        "license": "Dutch Bros terms identify the Dutch Bros name and logos as protected marks."
+      }
+    ]
+  },
+  "co.nike": {
+    "file": "art/co-nike.png",
+    "w": 768,
+    "h": 768,
+    "desc": "White Nike Air Force 1 Low-style sneaker with a black Swoosh",
+    "thumb": "art/thumb/co-nike.webp"
+  },
+  "co.skims": {
+    "file": "art/co-skims.png",
+    "w": 768,
+    "h": 768,
+    "desc": "Cocoa SKIMS Soft Lounge-style ribbed top and pants with a SKIMS pedestal mark",
+    "thumb": "art/thumb/co-skims.webp"
+  },
+  "co.spotify": {
+    "file": "art/co-spotify.png",
+    "w": 768,
+    "h": 768,
+    "desc": "Phone with the green Spotify app icon, playback controls and wireless earbuds",
+    "thumb": "art/thumb/co-spotify.webp",
+    "marks": [
+      {
+        "src": "https://commons.wikimedia.org/wiki/File:Spotify_App_Logo.svg",
+        "license": "Public domain (Commons PD-textlogo)."
+      }
+    ]
+  },
+  "co.netflix": {
+    "file": "art/co-netflix.png",
+    "w": 768,
+    "h": 768,
+    "desc": "Flat-screen television with the red Netflix N",
+    "thumb": "art/thumb/co-netflix.webp",
+    "marks": [
+      {
+        "src": "https://commons.wikimedia.org/wiki/File:Netflix_2016_N_logo.svg",
+        "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply."
+      }
+    ]
+  },
+  "co.uber": {
+    "file": "art/co-uber.png",
+    "w": 768,
+    "h": 768,
+    "desc": "Black Uber rideshare sedan and phone showing the Uber app map",
+    "thumb": "art/thumb/co-uber.webp"
+  },
+  "co.waymo": {
+    "file": "art/co-waymo.png",
+    "w": 768,
+    "h": 768,
+    "desc": "White Waymo Jaguar I-PACE-style robotaxi with roof lidar and side sensors",
+    "thumb": "art/thumb/co-waymo.webp"
+  },
+  "co.doordash": {
+    "file": "art/co-doordash.png",
+    "w": 768,
+    "h": 768,
+    "desc": "Red insulated DoorDash Dasher bag with black handles",
+    "thumb": "art/thumb/co-doordash.webp"
+  },
+  "kind.buy": {
+    "file": "art/kind-buy.png",
+    "w": 512,
+    "h": 512,
+    "desc": "Gold auction gavel over a stack of coins",
+    "thumb": "art/thumb/kind-buy.webp"
+  },
+  "kind.merge": {
+    "file": "art/kind-merge.png",
+    "w": 512,
+    "h": 512,
+    "desc": "Two glowing shapes fusing into one",
+    "thumb": "art/thumb/kind-merge.webp"
+  },
+  "kind.ally": {
+    "file": "art/kind-ally.png",
+    "w": 512,
+    "h": 512,
+    "desc": "Two hands shaking, blue glow",
+    "thumb": "art/thumb/kind-ally.webp"
+  },
+  "kind.contract": {
+    "file": "art/kind-contract.png",
+    "w": 512,
+    "h": 512,
+    "desc": "A wax-sealed scroll with a pen",
+    "thumb": "art/thumb/kind-contract.webp"
+  },
+  "kind.stake": {
+    "file": "art/kind-stake.png",
+    "w": 512,
+    "h": 512,
+    "desc": "A pie chart with one glowing slice lifted out",
+    "thumb": "art/thumb/kind-stake.webp"
+  },
+  "kind.jv": {
+    "file": "art/kind-jv.png",
+    "w": 512,
+    "h": 512,
+    "desc": "Two building blocks forming a new third building",
+    "thumb": "art/thumb/kind-jv.webp"
+  },
+  "role.ceo": {
+    "file": "art/role-ceo.png",
+    "w": 512,
+    "h": 512,
+    "desc": "Badge: compass + crown motif (strategy)",
+    "thumb": "art/thumb/role-ceo.webp"
+  },
+  "role.cfo": {
+    "file": "art/role-cfo.png",
+    "w": 512,
+    "h": 512,
+    "desc": "Badge: calculator + coin",
+    "thumb": "art/thumb/role-cfo.webp"
+  },
+  "role.diligence": {
+    "file": "art/role-diligence.png",
+    "w": 512,
+    "h": 512,
+    "desc": "Badge: magnifying glass over a document",
+    "thumb": "art/thumb/role-diligence.webp"
+  },
+  "role.integration": {
+    "file": "art/role-integration.png",
+    "w": 512,
+    "h": 512,
+    "desc": "Badge: two puzzle pieces clicking together",
+    "thumb": "art/thumb/role-integration.webp"
+  },
+  "role.board": {
+    "file": "art/role-board.png",
+    "w": 512,
+    "h": 512,
+    "desc": "Badge: megaphone + speech bubbles",
+    "thumb": "art/thumb/role-board.webp"
+  },
+  "risk.culture": {
+    "file": "art/risk-culture.png",
+    "w": 640,
+    "h": 896,
+    "desc": "Card art: two teams arguing across a table, sparks",
+    "thumb": "art/thumb/risk-culture.webp"
+  },
+  "risk.diligence": {
+    "file": "art/risk-diligence.png",
+    "w": 640,
+    "h": 896,
+    "desc": "Card art: a hidden crack under a shiny product, magnifier",
+    "thumb": "art/thumb/risk-diligence.webp"
+  },
+  "risk.overpay": {
+    "file": "art/risk-overpay.png",
+    "w": 640,
+    "h": 896,
+    "desc": "Card art: a bloated money bag bursting",
+    "thumb": "art/thumb/risk-overpay.webp"
+  },
+  "risk.integration": {
+    "file": "art/risk-integration.png",
+    "w": 640,
+    "h": 896,
+    "desc": "Card art: tangled cables between two buildings",
+    "thumb": "art/thumb/risk-integration.webp"
+  },
+  "risk.misalign": {
+    "file": "art/risk-misalign.png",
+    "w": 640,
+    "h": 896,
+    "desc": "Card art: two arrows pointing in different directions",
+    "thumb": "art/thumb/risk-misalign.webp"
+  },
+  "risk.regulatory": {
+    "file": "art/risk-regulatory.png",
+    "w": 640,
+    "h": 896,
+    "desc": "Card art: a giant judge's gavel over a deal document",
+    "thumb": "art/thumb/risk-regulatory.webp"
+  },
+  "risk.learning": {
+    "file": "art/risk-learning.png",
+    "w": 640,
+    "h": 896,
+    "desc": "Card art: a partner running off with a glowing lightbulb",
+    "thumb": "art/thumb/risk-learning.webp"
+  },
+  "stamp.success": {
+    "file": "art/stamp-success.png",
+    "w": 768,
+    "h": 512,
+    "desc": "Textless rubber-stamp frame, green ink, distressed edges",
+    "thumb": "art/thumb/stamp-success.webp"
+  },
+  "stamp.meh": {
+    "file": "art/stamp-meh.png",
+    "w": 768,
+    "h": 512,
+    "desc": "Textless rubber-stamp frame, amber ink",
+    "thumb": "art/thumb/stamp-meh.webp"
+  },
+  "stamp.failed": {
+    "file": "art/stamp-failed.png",
+    "w": 768,
+    "h": 512,
+    "desc": "Textless rubber-stamp frame, red ink",
+    "thumb": "art/thumb/stamp-failed.webp"
+  },
+  "stamp.blocked": {
+    "file": "art/stamp-blocked.png",
+    "w": 768,
+    "h": 512,
+    "desc": "Textless frame with a gavel silhouette, dark red",
+    "thumb": "art/thumb/stamp-blocked.webp"
+  },
+  "fx.coins": {
+    "file": "art/fx-coins.png",
+    "w": 512,
+    "h": 512,
+    "desc": "Scattered gold coins sprite (for particle bursts)",
+    "thumb": "art/thumb/fx-coins.webp"
+  },
+  "fx.confetti": {
+    "file": "art/fx-confetti.png",
+    "w": 512,
+    "h": 512,
+    "desc": "Confetti pieces sprite",
+    "thumb": "art/thumb/fx-confetti.webp"
+  },
+  "mirror.crocs": {
+    "file": "art/mirror-crocs.png",
+    "w": 1280,
+    "h": 720,
+    "desc": "Foam clog and falling chart, with Crocs and HEYDUDE marks",
+    "thumb": "art/thumb/mirror-crocs.webp"
+  },
+  "mirror.netflix": {
+    "file": "art/mirror-netflix.png",
+    "w": 1280,
+    "h": 720,
+    "desc": "Film studio and spotlight duel, with Netflix, Paramount and Warner Bros. Discovery marks",
+    "thumb": "art/thumb/mirror-netflix.webp"
+  },
+  "drill.delivery": {
+    "file": "art/drill-delivery.png",
+    "w": 1280,
+    "h": 720,
+    "desc": "Delivery bag and grocery cart at a crossroads, with DoorDash and Instacart marks",
+    "thumb": "art/thumb/drill-delivery.webp"
+  },
+  "title.mark": {
+    "file": "art/title-mark.png",
+    "w": 1024,
+    "h": 512,
+    "desc": "Textless emblem behind the title: neon ticker ring + handshake + gavel motif",
+    "thumb": "art/thumb/title-mark.webp"
+  },
+  "logo.pepsico": {
+    "file": "logos/pepsico.svg",
+    "white": "logos/pepsico-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:PEP_BIG.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-pepsico.webp"
+  },
+  "logo.poppi": {
+    "file": "logos/poppi.svg",
+    "white": "logos/poppi-white.png",
+    "src": "https://www.drinkpoppi.com/",
+    "license": "Poppi site artwork. Site links to PepsiCo terms, which identify logos as protected content owned by PepsiCo, its licensors, or content providers.",
+    "thumb": "art/thumb/logo-poppi.webp"
+  },
+  "logo.coca-cola": {
+    "file": "logos/coca-cola.svg",
+    "white": "logos/coca-cola-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Coca-Cola_logo.svg",
+    "license": "Public domain (Commons PD-textlogo and expired anonymous work). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-coca-cola.webp"
+  },
+  "logo.olipop": {
+    "file": "logos/olipop.png",
+    "white": "logos/olipop-white.png",
+    "src": "https://drinkolipop.com/pages/press",
+    "license": "OLIPOP, Inc. All Rights Reserved.",
+    "thumb": "art/thumb/logo-olipop.webp"
+  },
+  "logo.celsius": {
+    "file": "logos/celsius.png",
+    "white": "logos/celsius-white.png",
+    "src": "https://www.celsius.com/trademark-and-brand-guidelines/",
+    "license": "Proprietary asset of Celsius Holdings, Inc. The brand guidelines state that many logo uses require a written license.",
+    "thumb": "art/thumb/logo-celsius.webp"
+  },
+  "logo.liquid-death": {
+    "file": "logos/liquid-death.svg",
+    "white": "logos/liquid-death-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Liquid-Death-Logo.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-liquid-death.webp"
+  },
+  "logo.dutch-bros": {
+    "file": "logos/dutch-bros.svg",
+    "white": "logos/dutch-bros-white.png",
+    "src": "https://www.dutchbros.com/",
+    "license": "Dutch Bros terms identify the Dutch Bros name and logos as protected marks.",
+    "thumb": "art/thumb/logo-dutch-bros.webp"
+  },
+  "logo.nike": {
+    "file": "logos/nike.svg",
+    "white": "logos/nike-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Logo_NIKE.svg",
+    "license": "Public domain (Commons PD-textlogo; U.S. originality threshold). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-nike.webp"
+  },
+  "logo.skims": {
+    "file": "logos/skims.svg",
+    "white": "logos/skims-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Skims_Logo.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-skims.webp"
+  },
+  "logo.spotify": {
+    "file": "logos/spotify.svg",
+    "white": "logos/spotify-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:2024_Spotify_Logo.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-spotify.webp"
+  },
+  "logo.netflix": {
+    "file": "logos/netflix.svg",
+    "white": "logos/netflix-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Netflix_2015_logo.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-netflix.webp"
+  },
+  "logo.uber": {
+    "file": "logos/uber.svg",
+    "white": "logos/uber-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Uber_logo_2018.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-uber.webp"
+  },
+  "logo.waymo": {
+    "file": "logos/waymo.svg",
+    "white": "logos/waymo-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Waymo_logo.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-waymo.webp"
+  },
+  "logo.doordash": {
+    "file": "logos/doordash.svg",
+    "white": "logos/doordash-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:DoorDash_Logo.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-doordash.webp"
+  },
+  "logo.crocs": {
+    "file": "logos/crocs.png",
+    "white": "logos/crocs-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Crocs_wordmark.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-crocs.webp"
+  },
+  "logo.heydude": {
+    "file": "logos/heydude.svg",
+    "white": "logos/heydude-white.png",
+    "src": "https://www.heydude.com/on/demandware.static/Sites-heydude_us-Site/-/default/dwce48a265/images/logo-heydude-badge.svg",
+    "license": "HEYDUDE is identified as a trademark in Crocs, Inc.'s acquisition release.",
+    "thumb": "art/thumb/logo-heydude.webp"
+  },
+  "logo.paramount": {
+    "file": "logos/paramount.png",
+    "white": "logos/paramount-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Paramount_Global_Logo.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-paramount.webp"
+  },
+  "logo.warner-bros-discovery": {
+    "file": "logos/warner-bros-discovery.png",
+    "white": "logos/warner-bros-discovery-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Warner_Bros._Discovery.svg",
+    "license": "Public domain (Commons PD-textlogo; U.S. originality threshold). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-warner-bros-discovery.webp"
+  },
+  "logo.instacart": {
+    "file": "logos/instacart.png",
+    "white": "logos/instacart-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Instacart_logo_and_wordmark.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-instacart.webp"
+  },
+  "logo.dell": {
+    "file": "logos/dell.png",
+    "white": "logos/dell-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:Dell_logo.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-dell.webp"
+  },
+  "logo.emc": {
+    "file": "logos/emc.png",
+    "white": "logos/emc-white.png",
+    "src": "https://commons.wikimedia.org/wiki/File:EMC_Corporation_logo.svg",
+    "license": "Public domain (Commons PD-textlogo). Trademark restrictions may apply.",
+    "thumb": "art/thumb/logo-emc.webp"
+  }
+}
