@@ -1,29 +1,37 @@
 # Set up The Deal Floor
 
-[Home](../README.md) · [Player guide](HOW-TO-PLAY.md) · [Facilitator run of show](RUN-OF-SHOW.md)
+[Home](../README.md) · [Player guide](HOW-TO-PLAY.md) · [Facilitator run of show](RUN-OF-SHOW.md) · [LAN and remote hosting](HOSTING.md)
 
 ## Download
 
-1. On the GitHub repository home page, choose **Code → Download ZIP**, then extract the ZIP. If you use Git, copy the repository URL from the same **Code** menu and clone it instead.
-2. Install [Node.js](https://nodejs.org/en/download) **22.12 or later**. In Windows Terminal, macOS Terminal, or your Linux terminal, run `node --version` and `npm --version` to confirm both are available.
-3. Open a terminal in the extracted folder. You should see `package.json` at that level. Run `npm ci` once per download to install dependencies and build the browser files. This first step uses internet access to reach the public npm registry. The game then runs locally.
+1. Sign in to GitHub if the repo is private. Choose **Code → Download ZIP** on the repo home page. Extract the whole ZIP to a folder you can write to. A ZIP preview can show the files, but the launcher needs an extracted copy. Or copy the clone URL from **Code** if you use Git.
+2. Install [Node.js](https://nodejs.org/en/download) **22.12 or later**. After installation, open a new terminal and check `node --version` and `npm --version` if needed. Node.js includes npm.
+3. Open the extracted folder that contains `package.json`, `Launch.cmd`, and `Launch.command`. The [launchers](#launch-on-one-computer) handle npm on first run. Internet access is needed for the initial npm download.
 
 ## Launch on one computer
 
-```sh
-npm start
-```
+| Computer | First run |
+| --- | --- |
+| Windows | Double-click [`Launch.cmd`](../Launch.cmd) in the extracted folder. |
+| macOS | Open [`Launch.command`](../Launch.command) from the extracted folder. If it does not open as a script, open Terminal in the project folder and run `node tools/launch.mjs`. |
+| Linux or terminal on any platform | From the folder with `package.json`, run `node tools/launch.mjs`. |
 
-1. Leave the terminal running and open [the presenter](http://127.0.0.1:8787/present/). Click **Start**. When prompted, choose a new game for a different class or **Resume** to recover the current room.
+The launcher runs `npm ci` when it needs to install the pinned dependencies. It then starts the game and opens the presenter in your default browser. Keep the launcher terminal running while you play. The next run skips installation when its dependencies and lockfile match.
+
+If you prefer manual control, open a terminal in the project folder and run `npm ci` followed by `npm start`. Open the presenter address printed in the terminal.
+
+1. In [the presenter](http://127.0.0.1:8787/present/), click **Start**. When prompted, choose a new game for a different class or **Resume** to recover the current room.
 2. Open [the player page](http://127.0.0.1:8787/play/) in a second tab and enter the four-letter code. For two simulated phones on one computer, use a separate browser profile or an incognito window to keep the second device separate.
 3. In the presenter, press `D` on Join to add practice players. When exactly two phones have claimed different groups, the presenter also offers **Auto-fill on Next** to populate the remaining teams for rehearsal. Turn bots and auto-fill off for a live class.
 4. End the room on Wrap with **End game & exit**, then confirm. The next class can start a fresh room. Stop the local server with `Ctrl+C` when finished for the day.
 
 ## Set up a classroom
 
-1. Connect the host computer and phones to the same trusted network. Find the host's local IPv4 address in its network settings. Start the game with `npm start -- --lan`. An operating-system firewall may ask about allowing incoming connections. Use the network and access settings approved for the class.
+1. Connect the host computer and phones to the same trusted network. Stop the first-run server with `Ctrl+C`. From a terminal in the extracted folder, run `node tools/launch.mjs --lan`. The launcher prints possible local IPv4 addresses. Choose the address for the network the phones are on. An operating-system firewall may ask about allowing incoming connections. Use the settings approved for the class.
 2. In the host browser, open `/present/` using that LAN address and port. For example, if your host address is `192.168.1.40`, open `http://192.168.1.40:8787/present/`. Use the address for your actual computer. QR and player URLs use the address from this browser tab.
 3. Before projecting, scan from a phone on the same network. If scanning is awkward, open `/play/` at the same address and enter the four-letter code. Set the projector to mirror the host display. The [run of show](RUN-OF-SHOW.md) has the speaking cues, controls and a fallback if the network blocks phone access.
+
+For participants on a different network, see [Tailscale Serve or Funnel](HOSTING.md#remote-access-through-tailscale). GitHub Pages is optional for documentation and does not run the room server. [Hosting choices](HOSTING.md#where-github-pages-fits)
 
 ## Solve setup problems
 
@@ -31,7 +39,8 @@ npm start
 | --- | --- |
 | `node` or `npm` is unknown | Install Node.js and reopen the terminal. |
 | npm cannot find `package.json` | Open the terminal in the extracted project folder. |
-| The port is already in use | Stop the other service or run `npm start -- --port 8791`. Use the same port on every URL. Combine with `--lan` for phones if needed. |
+| The port is already in use | Close an extra game window or run `node tools/launch.mjs --port 8791`. Use the same port on every URL. Combine with `--lan` for phones if needed. |
+| A browser tab did not open | Copy the **Presenter on this computer** address printed by the launcher into a browser. The launcher intentionally prints addresses in LAN mode. |
 | QR works on the host but not a phone | Open the presenter at the LAN address. `127.0.0.1` always means the device itself. Check firewall and Wi-Fi isolation. |
 | Presenter reloads during class | Choose **Resume** and keep the phones on the current room code. |
 

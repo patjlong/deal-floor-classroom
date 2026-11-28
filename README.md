@@ -2,7 +2,7 @@
 
 **A live classroom game about mergers, acquisitions, and strategic alliances.** Built for a JMU strategic management class. Students become real companies, negotiate on their phones, and watch the room's deals unfold on the projector.
 
-[Download](#download) · [Launch](docs/SETUP.md#launch-on-one-computer) · [Classroom setup](docs/SETUP.md#set-up-a-classroom) · [How to play](docs/HOW-TO-PLAY.md) · [Run of show](docs/RUN-OF-SHOW.md)
+[Download](#download) · [First launch](docs/SETUP.md#launch-on-one-computer) · [Play with others](docs/HOSTING.md) · [How to play](docs/HOW-TO-PLAY.md) · [Run of show](docs/RUN-OF-SHOW.md)
 
 ![The Deal Floor projector during a practice market, showing available companies, claimed teams, and the countdown](docs/images/deal-floor.webp)
 
@@ -10,18 +10,26 @@
 
 ## Download
 
-On GitHub, choose **Code → Download ZIP**, extract it, and open a terminal in the folder containing `package.json`. You can also clone from the **Code** menu. Install [Node.js](https://nodejs.org/en/download) **22.12 or later** first.
+On GitHub, choose **Code → Download ZIP** and extract it. Open the folder containing `package.json` and the launchers. Install [Node.js](https://nodejs.org/en/download) **22.12 or later**. You can also clone from the **Code** menu. [Download and installation walkthrough](docs/SETUP.md#download)
 
 ## Quick start
 
-```sh
-npm ci
-npm start
-```
+| Platform | Start here |
+| --- | --- |
+| Windows | Double-click [`Launch.cmd`](Launch.cmd) in the extracted folder. |
+| macOS | Open [`Launch.command`](Launch.command) in the extracted folder. |
+| Terminal | Run `node tools/launch.mjs` from the game folder. |
 
-Open [the presenter on this computer](http://127.0.0.1:8787/present/), select **Start**, and test the [player page](http://127.0.0.1:8787/play/) in a second tab. To use real phones, start with `npm start -- --lan` and open the presenter at the host computer's network address. [Full setup, rehearsal, and connection troubleshooting](docs/SETUP.md)
+The launcher installs npm dependencies on first run, starts the server, and opens the presenter. Click **Start**, then test the [player page](http://127.0.0.1:8787/play/) in another tab. Keep the launcher window open. [Manual commands and troubleshooting](docs/SETUP.md)
+
+**For a class:** One server runs the presenter and player pages together. Use [LAN hosting](docs/HOSTING.md#same-room-wi-fi) for a trusted shared network, or [Tailscale](docs/HOSTING.md#remote-access-through-tailscale) for remote devices. GitHub Pages is optional.
 
 ## What students do
+
+```mermaid
+flowchart LR
+  A[Join and claim] --> B[Negotiate and vote] --> C[Reveal and discuss] --> D[Compare three strategies]
+```
 
 1. **Claim a company.** Scan once and join your discussion group. The first person in each group claims the company.
 2. **Share intel and negotiate.** Strategy, financing, fit, due diligence, and regulatory risk are spread across team roles. Choose **Buy**, **Merge**, or **Team up**, then vote on a pairing during the five-minute market.
@@ -40,7 +48,11 @@ Open [the presenter on this computer](http://127.0.0.1:8787/present/), select **
 | [Setup and launch](docs/SETUP.md) | Install, launch, test a phone, and run on a classroom network. |
 | [Facilitator run of show](docs/RUN-OF-SHOW.md) · [PDF](docs/RUN-OF-SHOW.pdf) | An 18-minute script with projector cues, voting, scoring, case discussion, and closeout. |
 | [One-page facilitator cues](docs/CHEAT-SHEET.md) · [PDF](docs/CHEAT-SHEET.pdf) | Timing and controls to keep beside the laptop. |
-| [How it was built](docs/HOW-IT-WAS-BUILT.md) | Lesson design, browser and room architecture, media, and testing. |
+| [Learning materials and cases](docs/LEARNING-SOURCES.md) | Assigned videos, real case sources, and how each source became a game activity. |
+| [Scoring and metrics](docs/SCORING.md) | Vote flow, fit and penalties, worked score, ranking, and drill feedback. |
+| [Architecture diagrams](docs/ARCHITECTURE.md) | Projector, phones, room server, and the game sequence. |
+| [LAN and remote hosting](docs/HOSTING.md) | Network choices, Tailscale setup and shutdown, and where GitHub Pages fits. |
+| [How it was built](docs/HOW-IT-WAS-BUILT.md) | Why the design works and a step-by-step guide for building another lesson. |
 | [Privacy and classroom operation](SECURITY.md) | Room keys, local state, and safe network settings. |
 
 ## Develop and test
