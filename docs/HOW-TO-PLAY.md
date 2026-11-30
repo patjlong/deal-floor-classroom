@@ -20,7 +20,7 @@ Tap **Show my intel**. The game distributes the five roles across the phones in 
 
 ## 3. Make an offer and vote
 
-During the five-minute market, choose **Make an offer**, then a company and a structure. **BUY** takes control. **MERGE** combines the firms. **TEAM UP** opens contract, stake and joint venture options. Read any note next to an unavailable combination.
+During the ten-minute market, choose **Make an offer**, then a company and a structure. **BUY** takes control. **MERGE** combines the firms. **TEAM UP** opens contract, stake and joint venture options. Read any note next to an unavailable combination.
 
 The proposer starts with a yes. Other group members vote **Yes** or **No**. The receiving group then sees **Accept** or **Decline**. An eligible unclaimed Computer company can accept without a receiving group. A completed pairing shows **Deal made!** You get one completed deal per company. Walking away from a poor option is a valid choice.
 
@@ -30,6 +30,6 @@ Look up when the market ends. The projector works through Fit × Keeps − Price
 
 ## 5. Compare three strategies
 
-The same tab opens the individual case. Tap **Start**. Choose one reason for and one against Acquire, Merge, and Ally. Tap a final choice and check for **Sent!**. You can revise before the presenter reveals the answer.
+Keep the same tab open while the projector tells the DoorDash and Instacart story. When the presenter opens voting, tap **Start**. Choose one reason for and one against Acquire, Merge, and Ally. Tap a final choice and check for **Sent!**. You can revise before the presenter reveals the answer.
 
-The final card shows the path the companies announced. A green card matches that path. A red card shows a different choice. Look at the example comparisons and be ready to explain why your trade-off made sense. After **Game ended**, close the tab.
+The final card shows the path the companies announced. Each matching phone shows one green **Matched the real deal!** card with **Show this screen for candy.** The card stays available on Wrap until the room ends. Other submitted picks show **Different from the real deal**. Look at the example comparisons and be ready to explain why your trade-off made sense. After **Game ended**, close the tab.

@@ -34,11 +34,18 @@ const res = (s, msg, now = T + 1500) => handle(s, m(msg), now);
 test('the drill reveals once, retains individual picks and locks changes before an end that preserves results', () => {
   let s = build([[1, 1, 'nike'], [2, 1, 'skims']], false);
   s = admin(s, { op: 'step', step: 7 });
+  assert.equal(presenterView(s).drill.stage, 'intro');
+  assert.equal(viewFor(s, 'late').drill.stage, 'intro');
+  assert.equal(res(s, { t: 'admin', op: 'drillReveal' }).ok, false);
   const picks = { acquire: { pro: 0, con: 1 }, merge: { pro: 3, con: 1 }, ally: { pro: 1, con: 0 } };
+  assert.equal(res(s, { t: 'drill', dev: 'late', picks, final: 'acquire' }).reason, ERR.closed);
+  assert.equal(presenterView(s).drill.sent, 0);
+  s = admin(JSON.parse(JSON.stringify(s)), { op: 'drillOpen' });
+  assert.equal(viewFor(s, 'late').drill.stage, 'open');
   s = apply(s, { t: 'drill', dev: dev(1, 1), picks, final: 'acquire' });
   s = apply(s, { t: 'drill', dev: dev(2, 1), picks, final: 'ally' });
   assert.equal(viewFor(s, dev(1, 1)).drill.answer, undefined);
-  assert.equal(res(s, { t: 'admin', op: 'end' }).ok, false);
+  assert.equal(viewFor(admin(s, { op: 'end' }), dev(1, 1)).screen, 'ended');
   s = admin(s, { op: 'drillReveal' });
   assert.equal(presenterView(s).drill.revealed, true);
   assert.equal(viewFor(s, dev(1, 1)).drill.final, 'acquire');
@@ -58,11 +65,30 @@ test('the drill reveals once, retains individual picks and locks changes before 
   assert.equal(res(ended, { t: 'admin', op: 'step', step: 0 }).ok, false);
 });
 
+test('practice bots wait for the explicit drill open and stop at release; legacy rooms resume in place', () => {
+  const { state: practice } = fakeGameRun(DATA, { until: 'mirror', groups: 3 });
+  const enter = s => admin(s, { op: 'step', step: 7 });
+  const legacyBefore = JSON.parse(JSON.stringify(practice));
+  delete legacyBefore.drillOpen;
+  assert.equal(presenterView(enter(legacyBefore)).drill.stage, 'intro');
+  const intro = enter(practice);
+  assert.deepEqual(botStep(intro, T, () => 0), []);
+  const live = admin(intro, { op: 'drillOpen' });
+  assert.ok(botStep(live, T, () => 0).some(m => m.t === 'drill'));
+  const legacy = JSON.parse(JSON.stringify(live));
+  delete legacy.drillOpen;
+  assert.equal(viewFor(legacy, 'guest').drill.stage, 'open');
+  assert.equal(viewFor(enter(admin(legacy, { op: 'step', step: 6 })), 'guest').drill.stage, 'open');
+  const released = admin(legacy, { op: 'drillReveal' });
+  assert.equal(viewFor(JSON.parse(JSON.stringify(released)), 'guest').drill.stage, 'released');
+  assert.deepEqual(botStep(released, T, () => 0), []);
+});
+
 test('two chosen groups can fill every empty group when the presenter presses Next', () => {
   const chosen = build([[1, 1, 'nike'], [2, 1, 'skims']], false);
-  const next = { op: 'step', step: 1, rehearsalFill: true };
+  const next = { op: 'step', step: 2, rehearsalFill: true };
   const filled = admin(chosen, next);
-  assert.equal(filled.step, 1);
+  assert.equal(filled.step, 2);
   assert.equal(filled.bots.on, true);
   assert.equal(filled.bots.rehearsal, true);
   assert.equal(filled.teams[1].co, 'nike');
@@ -892,7 +918,7 @@ test('events: vote, investigate, expired and clock events are recorded', () => {
 
 test('drill: validates picks, any phone can send (even a late arrival), resend overwrites, tallies', () => {
   const picks = { acquire: { pro: 0, con: 1 }, merge: { pro: 2, con: 3 }, ally: { pro: 1, con: 0 } };
-  let s = setPhase(createGame(DATA), 'drill', T);
+  let s = admin(setPhase(createGame(DATA), 'drill', T), { op: 'drillOpen' });
   s = apply(s, { t: 'drill', dev: 'late', picks, final: 'merge' });
   s = apply(s, { t: 'drill', dev: 'late', picks, final: 'ally' });
   s = apply(s, { t: 'drill', dev: 'other', picks, final: 'ally' });
@@ -914,7 +940,7 @@ test('drill: validates picks, any phone can send (even a late arrival), resend o
   assert.equal(res(s, { t: 'drill', dev: 'z', picks, final: 'nope' }).reason, ERR.badDrill);
   // bots count only while no real students have answered (SPEC section 8); one real phone alone is a rehearsal
   // (round 3: the facilitator's own phone must not wipe the bots off the board, so the drill cue can be practiced)
-  let sb = setPhase(createGame(DATA), 'drill', T);
+  let sb = admin(setPhase(createGame(DATA), 'drill', T), { op: 'drillOpen' });
   sb = apply(sb, { t: 'drill', dev: 'bot-12-1', picks, final: 'merge' });
   assert.equal(drillTally(sb).count, 1);
   sb = apply(sb, { t: 'drill', dev: 'real1', picks, final: 'ally' });
@@ -1315,8 +1341,12 @@ test('r1: drill answers only in drill and wrap, capped at maxPlayers devices, lo
   const j = createGame(DATA);
   assert.equal(res(j, { t: 'drill', dev: 'fake1', picks, final: 'ally' }).reason, ERR.closed);
   assert.equal(res(setPhase(j, 'deal', T), { t: 'drill', dev: 'fake1', picks, final: 'ally' }).ok, false);
-  assert.equal(res(setPhase(j, 'wrap', T), { t: 'drill', dev: 'late', picks, final: 'ally' }).ok, true);
-  let s = setPhase(j, 'drill', T);
+  assert.equal(res(setPhase(j, 'wrap', T), { t: 'drill', dev: 'late', picks, final: 'ally' }).reason, ERR.closed);
+  const legacy = JSON.parse(JSON.stringify(j));
+  delete legacy.drillOpen;
+  assert.equal(res(setPhase(legacy, 'wrap', T), { t: 'drill', dev: 'late', picks, final: 'ally' }).ok, true);
+  let s = admin(setPhase(j, 'drill', T), { op: 'drillOpen' });
+  assert.equal(res(setPhase(s, 'wrap', T), { t: 'drill', dev: 'late', picks, final: 'ally' }).ok, true);
   for (let i = 0; i < CONFIG.maxPlayers; i++) s = apply(s, { t: 'drill', dev: 'd' + i, picks, final: 'merge' });
   assert.equal(Object.keys(s.drills).length, CONFIG.maxPlayers);
   assert.equal(res(s, { t: 'drill', dev: 'one-more', picks, final: 'merge' }).reason, ERR.full);
@@ -1601,4 +1631,66 @@ test('r6 viewFor: a device not in the game (no seat, no drill answer) gets the s
     assert.equal(JSON.stringify(viewFor(s, 'other-guest')), a, until);
     assert.equal(JSON.stringify(viewFor(s, '')), a, until);
   }
+});
+
+test('ranking credits both groups, sorts equal times numerically and excludes blocked and late entries', () => {
+  let s = build([[1, 1, 'nike'], [2, 1, 'skims'], [3, 1, 'uber'], [4, 1, 'pepsico'],
+    [5, 1, 'netflix'], [6, 1, 'poppi'], [7, 1, null]]);
+  const book = (from, to, kind, elapsed) => {
+    s = admin(s, { op: 'deal', from, to, kind }, T + elapsed);
+  };
+  book('uber', 'doordash', 'merge', 1);
+  s.nextDeal = 9;
+  book('nike', 'skims', 'contract', 20);
+  book('pepsico', 'coca-cola', 'contract', 20);
+  book('netflix', 'spotify', 'contract', 10);
+  assert.equal(presenterView(s).teamRanking, undefined);
+  s = setPhase(s, 'reveal', T + 30);
+  book('poppi', 'nike', 'contract', 31); // already taken
+  const free = DATA.COMPANIES.find(c => !s.deals.some(d => d.a === c.id || d.b === c.id) && c.id !== 'poppi');
+  book('poppi', free.id, 'contract', 32);
+  const { rows } = presenterView(s).teamRanking;
+  const row = g => rows.find(r => r.grp === g);
+  assert.deepEqual([1,2,3,4,5,6,7].map(g => row(g).speed), [2,2,0,1,3,0,0]);
+  assert.deepEqual([row(1).closeMs,row(2).closed,row(3).closed,row(6).closed,row(7).dealId], [20,1,0,1,null]);
+  assert.deepEqual(rows, [...rows].sort((a,b) => b.total-a.total || b.base-a.base || a.grp-b.grp));
+});
+
+test('manual awards are scoped, reversible, idempotent and ordered per reason', () => {
+  let s = build([[1,1,null]]);
+  const msg = { t:'admin', op:'awardBonus', grp:1, reason:'discussion', on:true, dev:'host', cid:'abc', cn:1 };
+  assert.equal(res(s,msg).ok,false);
+  s = setPhase(s,'reveal',T);
+  for (const patch of [{t:'awardBonus'}, {grp:2}, {reason:'extra'}, {on:1}]) assert.equal(res(s,{...msg,...patch}).ok,false);
+  const initial = s;
+  for (const reason of ['discussion','negotiation','teamwork','diligence']) s = apply(s,{...msg,reason});
+  s = apply(s,{...msg,cn:2});
+  assert.equal(presenterView(s).teamRanking.rows[0].manual,4);
+  s = apply(s,{...msg,on:false,cn:3});
+  s = apply(s,msg);
+  assert.equal(presenterView(s).teamRanking.rows[0].total,3);
+  assert.equal(presenterView(initial).teamRanking.rows[0].total,0);
+});
+
+test('attempt counts survive failed votes and pruning, legacy totals remain unknown', () => {
+  let s = build([[1,3,'nike']]);
+  s = propose(s,1,1,'nike','buy');
+  for (let i=0;i<CONFIG.maxEvents;i++) {
+    s = propose(s,1,1,'skims','buy');
+    s = vote(s,1,2,false);
+    s = vote(s,1,3,false);
+  }
+  s = propose(s,1,1,'skims','buy');
+  s = vote(s,1,2,true);
+  s = setPhase(s,'reveal',T+3000);
+  let rank = presenterView(JSON.parse(JSON.stringify(s))).teamRanking;
+  assert.equal(rank.activityComplete,true);
+  assert.deepEqual([rank.rows[0].proposals,rank.rows[0].offers,rank.rows[0].closed],[CONFIG.maxEvents+1,1,1]);
+  delete s.activityComplete;
+  delete s.activity;
+  delete s.deals[0].inMarket;
+  delete s.deals[0].closeMs;
+  rank = presenterView(s).teamRanking;
+  assert.equal(rank.activityComplete,false);
+  assert.deepEqual([rank.rows[0].proposals,rank.rows[0].offers,rank.rows[0].closeMs,rank.rows[0].speed],[null,null,null,3]);
 });

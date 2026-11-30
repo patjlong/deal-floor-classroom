@@ -145,7 +145,9 @@ export class GameRoom extends DurableObject {
               }
             }
           }
-          if (this.syncConnected(now)) await this.commit(now);
+          const restored = this.state;
+          if (restored?.coldOpen) this.state = tick(restored, now, { bots: this.botsAwake(now) });
+          if (this.syncConnected(now) || this.state !== restored) await this.commit(now);
         }
       } catch (e) { /* a room that cannot load acts as missing */ }
     });
@@ -209,12 +211,12 @@ export class GameRoom extends DurableObject {
 
   // ---------- creation (called over RPC by the Worker; never reachable from the outside) ----------
 
-  async init(code, keyHash) {
+  async init(code, keyHash, intro = null) {
     try {
       if (this.meta) return false;
       const now = Date.now();
       this.meta = { code, keyHash, created: now, lastActive: now };
-      this.state = createGame(DATA);
+      this.state = createGame(DATA, { intro, now });
       this.metaSavedActive = now;
       await this.ctx.storage.put({ meta: this.meta, state: JSON.stringify(this.state) });
       await this.schedule(now);
@@ -391,7 +393,9 @@ export class GameRoom extends DurableObject {
       // a guest's polls keep no lease (poll()): one that joins now starts its lease from its last poll
       if ((newPlayer || newDriller) && !this.polled.has(dev) && this.pollers.has(dev)) this.polled.set(dev, this.pollers.get(dev));
       let gate = null;
-      if (newPlayer || newDriller) {
+      const cold = this.state.coldOpen;
+      const newVoter = cold && msg.t === 'coldOpenVote' && !Object.hasOwn(cold.votes, dev);
+      if (newPlayer || newDriller || newVoter) {
         gate = this.joinTokens(ip, now);
         if (gate.tokens < 1) return { ok: false, reason: 'Lots of phones joining. Try again in a moment.' };
       }
@@ -400,7 +404,7 @@ export class GameRoom extends DurableObject {
       const before = this.state;
       const r = handle(before, msg, now);
       this.state = r.state;
-      if (gate && r.ok && (this.state.players[dev] || (newDriller && this.state.drills[dev]))) gate.tokens -= 1;
+      if (gate && r.ok && ((newVoter && Object.hasOwn(this.state.coldOpen.votes, dev)) || this.state.players[dev] || (newDriller && this.state.drills[dev]))) gate.tokens -= 1;
       if (this.state !== start) await this.commit(now);
       else await this.schedule(now);      // e.g. wakes sleeping practice bots
       return { ok: !!r.ok, reason: r.reason || '' };
@@ -440,7 +444,7 @@ export class GameRoom extends DurableObject {
     // phone has by the time someone taps a group. A script inventing device ids gets nowhere with bare POSTs.
     // A drill answer from a device the room does not know yet (not a player, not in the drill) is gated the same way.
     const newDev = !this.state.players[body.dev] && !(msg.t === 'drill' && this.state.drills[body.dev]);
-    if (!a.admin && (msg.t === 'join' || msg.t === 'drill') && newDev && !this.hasChannel(body.dev, now)) {
+    if (!a.admin && (msg.t === 'join' || msg.t === 'drill' || msg.t === 'coldOpenVote') && newDev && !this.hasChannel(body.dev, now)) {
       return json({ ok: false, reason: 'Still connecting. Try again.', v: this.state.seq });
     }
     this.noteLive(body.dev, now);
@@ -470,7 +474,7 @@ export class GameRoom extends DurableObject {
       { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' } },
     );
     const pk = (a.admin ? 'A:' : '') + dev;
-    const note = (sq, k) => { if (inGame()) this.notePoll(pk, sq, k); };
+    const note = (sq, k) => { if (inGame() || this.state.coldOpen) this.notePoll(pk, sq, k); };
     let mine;
     let mj;
     let key;
@@ -479,7 +483,7 @@ export class GameRoom extends DurableObject {
       mj = JSON.stringify(mine);
       key = contentKey(mj);
     } else {
-      const gv = this.guestView();
+      const gv = this.guestView(dev);
       mine = { seq: gv.seq };
       mj = gv.j;
       key = gv.key;
@@ -504,7 +508,7 @@ export class GameRoom extends DurableObject {
     // is parked. A parked poll costs nothing on a change (no view is made for it); it ends after the 20 s hold,
     // or at once when that device joins, and then gets its current view. Players and the presenter always hold.
     const park = guest && guests >= GUEST_WAITERS;
-    const waiter = { dev, admin: a.admin, guest, v, key, resolve: null };
+    const waiter = { dev, admin: a.admin, guest, drillOpen: this.state.drillOpen, choice: this.state.coldOpen?.votes[dev], stage: this.state.coldOpen?.stage, v, key, resolve: null };
     const set = park ? this.parked : this.waiters;
     let aborted = false;
     if (park) this.parkedBy.set(dev, held + 1);
@@ -529,7 +533,7 @@ export class GameRoom extends DurableObject {
         const k = contentKey(j);
         got = k === key ? null : { json: withNow(j, now), seq: view.seq, key: k };
       } else {
-        const gv = this.guestView();
+        const gv = this.guestView(dev);
         got = gv.key === key ? null : { json: withNow(gv.j, now), seq: gv.seq, key: gv.key };
       }
     }
@@ -548,7 +552,12 @@ export class GameRoom extends DurableObject {
 
   // The view of a device that is not in the game (no seat, no drill answer, not the presenter) is the same for
   // every such device (engine viewFor reads nothing else of it), so it is made once per state.
-  guestView() {
+  guestView(dev) {
+    if (this.state.coldOpen && Object.hasOwn(this.state.coldOpen.votes, dev)) {
+      const view = viewFor(this.state, dev);
+      const j = JSON.stringify(view);
+      return { j, seq: view.seq, key: contentKey(j) };
+    }
     if (!this.gv || this.gv.state !== this.state) {
       const view = viewFor(this.state, '');
       const j = JSON.stringify(view);
@@ -741,7 +750,7 @@ export class GameRoom extends DurableObject {
         let v = made.get(pk);
         if (!v) {
           if (w.guest && !this.state.players[w.dev] && !this.state.drills[w.dev]) {
-            v = this.guestView();
+            v = this.guestView(w.dev);
           } else {
             const view = w.admin ? presenterView(this.state) : viewFor(this.state, w.dev);
             const j = JSON.stringify(view);
@@ -754,7 +763,7 @@ export class GameRoom extends DurableObject {
     }
     // A parked guest also needs the shared drill reveal and sign-off as soon as they happen.
     for (const w of [...this.parked]) {
-      if (this.state.ended || this.state.drillRevealed || this.state.players[w.dev] || this.state.drills[w.dev]) w.resolve(null);
+      if (w.drillOpen !== this.state.drillOpen || w.stage !== this.state.coldOpen?.stage || w.choice !== this.state.coldOpen?.votes[w.dev] || this.state.ended || this.state.drillRevealed || this.state.players[w.dev] || this.state.drills[w.dev]) w.resolve(null);
     }
   }
 

@@ -86,7 +86,7 @@ test('r3 order: a late vote on the same ballot is refused, a vote on another bal
   assert.equal(late.code, 'stale');
   assert.equal(late.state.ballots.find((x) => x.id === b.id).votes.b, false);
   // drill: the newer answer stays
-  let d = setPhase(createGame(DATA), 'drill', T);
+  let d = go(setPhase(createGame(DATA), 'drill', T), { t: 'admin', op: 'drillOpen' }).state;
   d = go(d, { t: 'drill', dev: 'p', picks: PICKS, final: 'ally', cid: 'cp', cn: 3 }).state;
   d = go(d, { t: 'drill', dev: 'p', picks: PICKS, final: 'merge', cid: 'cp', cn: 2 }).state;
   assert.equal(d.drills.p.final, 'ally');
@@ -114,7 +114,7 @@ test('r3 order: bad stamps are ignored, the memory stays small and survives a JS
 // ---------- rehearsal drill count ----------
 
 test('r3 drill: with bots and one real phone (a rehearsal) the bots still count; two real phones drop them', () => {
-  let s = setPhase(createGame(DATA), 'drill', T);
+  let s = go(setPhase(createGame(DATA), 'drill', T), { t: 'admin', op: 'drillOpen' }).state;
   s = go(s, { t: 'join', grp: 1, dev: 'pat' }).state;   // join is closed in the drill: pat is not a player
   for (let i = 1; i <= 5; i++) s = go(s, { t: 'drill', dev: 'bot-' + i + '-1', picks: PICKS, final: 'merge' }).state;
   s = go(s, { t: 'drill', dev: 'pat', picks: PICKS, final: 'ally' }).state;
@@ -128,7 +128,7 @@ test('r3 drill: with bots and one real phone (a rehearsal) the bots still count;
 test('r3 drill: a rehearsal phone that is a player counts as the one real phone too', () => {
   let s = createGame(DATA);
   s = go(s, { t: 'join', grp: 1, dev: 'pat' }).state;
-  s = setPhase(s, 'drill', T);
+  s = go(setPhase(s, 'drill', T), { t: 'admin', op: 'drillOpen' }).state;
   for (let i = 1; i <= 3; i++) s = go(s, { t: 'drill', dev: 'bot-' + i + '-1', picks: PICKS, final: 'merge' }).state;
   s = go(s, { t: 'drill', dev: 'pat', picks: PICKS, final: 'ally' }).state;
   assert.equal(drillTally(s).count, 4);

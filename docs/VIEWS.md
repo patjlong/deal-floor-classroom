@@ -43,12 +43,15 @@ Contents: 1 Concepts, 2 Messages (what clients send), 3 Phone view, 4 Presenter 
   end. Window end cancels votes and expires pending offers.
 - **Blocked deals** (two giants in the same industry, BUY or MERGE) are still made and score as failed. The
   projector gets a `blocked` event for the gavel.
+- **Opening:** a fresh presenter starts with the fictional beverage story. The first phone poll creates a room,
+  then the pilot offer separates the two polls. After the class debrief, the title’s **START** opens normal Join in
+  the same room. Phone voting is optional. Use Right/PageDown to advance and Left/PageUp to revisit the pre-poll story slides. Fizz attempts one muted pour on each entry to its slide. If playback is blocked, select **Play pour**. The 2:00 poll and 1:30 revote show a QR, its matching player URL, a countdown, and live counts and bars by choice. Right/PageDown closes voting early and the timer closes it at expiry. Use the 30-second controls to adjust the timer. Each close shows placements and counts, with ties marked and a separate no-votes message. Right from the first results shows the Insight pilot, then opens the revote. Right from the second results shows the before/after counts, then the title.
 - **Phases** (phones follow the phase): `join`, `deal`, `reveal`, `mirror`, `drill`, `wrap`.
   **Projector steps** 0..8 map to phases with `STEP_PHASE = [join, join, join, deal, reveal, mirror, mirror, drill, wrap]`.
   The admin message `step` sets both, so two presenters and a refresh stay in sync. Re-entering `deal`
-  from a later step restarts the 5:00 window.
+  from a later step restarts the 10:00 window.
 - **Reveal** is driven by the presenter: admin `reveal` marks deals revealed one at a time (`deal: "all"` for
-  all). A second presenter page that is not being driven follows the driving page forward: each `reveal` event moves it to that card, and the driver sends `deal: "all"` when it reaches the ranking or shows an answer on the hook, mirror or drill, which moves the follower there too. It never follows ← (there is no stored presenter cursor), and a followed card shows at its stamp with no build. In phase `reveal` a phone shows "Eyes up!" until its own deal is revealed. In `mirror`, `drill` and
+  all). A second presenter page that is not being driven follows the driving page forward: each `reveal` event moves it to that card, and the driver sends `deal: "all"` when it reaches the ranking or reveals a mirror case outcome. The drill answer follows the shared release state. It never follows ← (there is no stored presenter cursor), and a followed card shows at its stamp with no build. Left/PageUp from a mirror outcome reopens that case?s question in the current tab. In phase `reveal` a phone shows "Eyes up!" until its own deal is revealed. In `mirror`, `drill` and
   `wrap` every result is visible. A team with no deal sees its "no deal" card once every deal is revealed (or at once if the room
   has no deals).
 - **Time.** The engine never reads a clock. Every call that needs the time takes `now` (ms). `tick(state, now)` runs
@@ -73,19 +76,22 @@ A message with no stamp, or a bad one, is handled as before. The engine keeps th
 
 | `t` | Fields | Allowed in | Effect |
 |---|---|---|---|
+| `coldOpenVote` | `dev`, `round` (1 or 2), `choice` (`buy`, `merge`, `team`) | matching opening poll | Record a device’s choice before it joins a group. |
 | `join` | `dev`, `grp` (int 1..12) | join, deal | Join a team (creates it). Same group again: no change. Practice: a full group sends its newest bot teammate away to seat a human (not mid-vote). A different group moves the player (not if the old team has a deal: `haveDeal`; not while the old team has a vote open, its own proposal or an incoming offer: `votingNow`). |
 | `leave` | `dev` | any | Remove the player. An empty team with no deal frees its company. Not while the team has a vote open (`votingNow`), like a move. |
 | `claim` | `dev`, `co` (company id) | join, deal | The player's team picks a company. Any member may pick; the first pick wins for the team. |
 | `propose` | `dev`, `to` (company id), `kind` (`buy`, `merge`, `contract`, `stake`, `jv`) | deal | Opens a team vote. Proposer's YES is automatic. `merge` only if tiers differ by at most 1. Refused with `votingNow` while the team has any vote open (its own proposal or an incoming offer). |
 | `vote` | `dev`, `yes` (boolean) or `vote` (`"yes"`/`"no"`), optional `ballot` (id) | deal | Vote on an open ballot of the player's team. No `ballot`: the first one this player has not voted on. |
 | `investigate` | `dev`, `co` | deal | Due Diligence holder reveals a company's risk card. Two per **team** (kept if the role moves to another phone), repeats are free, not your own company. |
-| `drill` | `dev`, `picks` `{acquire:{pro,con}, merge:{pro,con}, ally:{pro,con}}` (each 0..3), `final` (`acquire`, `merge`, `ally`) | drill, wrap; any device (joined or not) | One message with all picks. A resend overwrites. At most `CONFIG.maxPlayers` devices (`full`). Over POST, a device that is neither a player nor already in the drill needs a live channel and a token from the per-IP join bucket, like a join. |
+| `drill` | `dev`, `picks` `{acquire:{pro,con}, merge:{pro,con}, ally:{pro,con}}` (each 0..3), `final` (`acquire`, `merge`, `ally`) | drill, wrap with `drill.stage` equal to `open`; any device (joined or not) | One message with all picks. A resend overwrites. At most `CONFIG.maxPlayers` devices (`full`). Over POST, a device that is neither a player nor already in the drill needs a live channel and a token from the per-IP join bucket, like a join. |
 | `admin` | `op` and fields below | any | Presenter only (the Worker checks the key). |
 
 Admin ops (`{t:"admin", op, ...}`):
 
 | `op` | Fields | Effect |
 |---|---|---|
+| `coldVoteTime` | `round` (1 or 2), `seconds` (-30 or 30) | Adjust the matching active poll deadline. A deadline at or before the current time closes the poll. |
+| `coldOpenStage` | `stage` | Advance the opening. The stage order is `vote1`, `results1`, `evidence`, `vote2`, `results2`, `comparison`, `hold` (the game title), `join`. Setting `join` clears the opening state for the same room. |
 | `phase` | `phase` | Go to a phase. |
 | `step` | `step` (0..8) | Set the projector step and the matching phase. |
 | `addTime` | `seconds` (e.g. 30 or -30), `confirm`, `endsAt` | Move the window end (or the paused time left). Deal phase only. A cut without `confirm: true` that would leave 5 s or less is refused (`almostOut`); the projector sends `confirm: true` only on the second press. `endsAt` (the end time the page saw) is sent but not used. |
@@ -99,8 +105,10 @@ Admin ops (`{t:"admin", op, ...}`):
 | `purgeAway` | optional `grp` | Remove every away phone (gone longer than 25 s), in all groups or one. |
 | `clearGroup` | `grp` | Remove every phone and bot in a group. Its open votes are stopped first (why `admin`) and its pending offers end (why `released`), so clearing never makes a deal. A deal it made stays. |
 | `reveal` | `deal` (id or `"all"`) | Mark a deal revealed (phones show the result card). |
+| `awardBonus` | `grp`, `reason` (`discussion`, `negotiation`, `teamwork`, `diligence`), `on` (boolean) | During reveal, award or undo +1 for a numbered group. Each reason counts once per group. |
 | `bots` | optional `on` (default: toggle; pages should send `on` explicitly), `groups` (0..12, default 8), `seed` | Turn bots on or off. The room drives them with `botStep`. Bot groups are the highest group numbers with no human in them. Turning bots off removes every bot player, its votes and drill answers; a bot-only team with no deal frees its company. |
-| `drillReveal` | | Reveal the historical choice in drill or wrap. Locks submissions and makes each phone's final-choice result available. |
+| `drillOpen` | | Open the ballot during phase `drill` before release. Repeating it while open is a no-op. |
+| `drillReveal` | | Reveal the announced choice in drill or wrap after the ballot has opened. Locks submissions and makes each phone's final-choice result available. |
 | `end` | | End a room at Wrap. Retains completed results, rejects further play, and changes connected phones to the `ended` screen. Repeated End requests succeed without changing the room. |
 | `reset` | | New game. `gen` goes up by 1 and `seq` keeps counting. Every phone drops back to the group screen. |
 
@@ -118,7 +126,7 @@ for countdowns (`skew = view.now - Date.now()`).
   "phase": "deal",         // join | deal | reveal | mirror | drill | wrap
   "step": 3,               // projector step 0..8
   "screen": "vote",        // what to show: see section 7
-  "timer": { "endsAt": 1800000301250, "paused": false, "left": null },   // deal window; left = ms left when paused
+  "timer": { "endsAt": 1800000601250, "paused": false, "left": null },   // deal window; left = ms left when paused
   "me":   { "grp": 3, "role": "ceo", "roles": ["ceo"], "roleLabels": ["CEO"], "av": 11,
             "index": 0, "solo": false, "connected": true },              // null before joining
   "team": { "grp": 3, "co": "nike", "name": "Nike", "size": 5, "hasDeal": false,
@@ -131,7 +139,7 @@ for countdowns (`skew = view.now - Date.now()`).
   "deal":   null,          // your team's deal, or null
   "result": null,          // your team's result card once revealed, or null
   "wrap":   null,          // phase wrap only
-  "drill":  null,          // phases drill and wrap: { sent, final, picks }
+  "drill":  null,          // phases drill and wrap: { stage, sent, final, picks }
   "log":    [ { "id": 17, "ts": 1800000000850, "type": "declined", "text": "Skims says no to Nike.", "from": "nike", "to": "skims", "kind": "buy" } ]   // last 8 events of your team
 }
 ```
@@ -148,6 +156,11 @@ Field meanings:
   `ballotType`, `why`, `ballot`, `yes` and `no` (on `voteResult` the counts; on `vote` `yes` is true or false). The phone toasts new `voteResult`, `declined`, `expired` and `voteCancelled` entries for its team.
 - `groups.sizes` maps group number to how many phones are already in it (for the group buttons).
 - `pick.companies[i]`: `taken` is true if a team holds it or it is already in a deal. `grp` is the holder's group number ("Group 4").
+
+### `coldOpen`
+
+While the room runs the phone opening, `screen` is `coldOpen` and the object contains `scenario`, `stage`, and
+the device’s own `choice` for that round (or `null`). At Start the same tab displays the normal group picker.
 
 ### `vote` (and `floor.proposal`, `floor.incoming[i]`)
 
@@ -273,11 +286,13 @@ REAL LIFE line so copying real life never reads as a mistake. A team with no dea
 
 ### `wrap` and `drill`
 
+Both projections carry `drill.stage`: `intro` holds phone ballots during the grocery story, `open` accepts submissions, and `released` locks submissions. **Open QR and voting** sends `drillOpen`. The room wakes waiting guest polls when the open flag changes.
+
 Once revealed, the phone's `drill` carries its own submission and the announced route in `answer`. The presenter drill includes `"revealed": true`. A finished room reports `"ended": true` in the presenter view and room info. Phones receive `screen: "ended"` with no team or drill details.
 
 ```json
 "wrap":  { "failureRate": 0.5, "failed": 2, "total": 4, "counts": { "success": 1, "meh": 1, "failed": 2, "blocked": 1 }, "benchmark": 0.7 }
-"drill": { "sent": true, "final": "ally", "picks": { "acquire": { "pro": 0, "con": 1 }, "merge": { "pro": 2, "con": 0 }, "ally": { "pro": 3, "con": 2 } } }
+"drill": { "stage": "open", "sent": true, "final": "ally", "picks": { "acquire": { "pro": 0, "con": 1 }, "merge": { "pro": 2, "con": 0 }, "ally": { "pro": 3, "con": 2 } } }
 ```
 `wrap.failureRate` is 0..1 for this room (failed or blocked deals over all deals), `benchmark` is the 70% line from the
 spec. The drill steps (ACQUIRE, MERGE, ALLY, Final pick) live in the phone page; the engine only stores the finished
@@ -290,7 +305,7 @@ Everything the projector needs, no device ids. Send only to sockets that proved 
 ```jsonc
 {
   "v": 2, "gen": 1, "seq": 39, "step": 3, "phase": "deal", "now": 1800000253000,
-  "timer":  { "endsAt": 1800000421000, "paused": false, "left": null, "seconds": 300 },
+  "timer":  { "endsAt": 1800000721000, "paused": false, "left": null, "seconds": 600 },
   "counts": { "players": 16, "connected": 16, "teams": 6, "claimed": 6, "deals": 6, "free": 2, "held": false },
   "teams": [ { "grp": 7, "co": "skims", "name": "Skims", "size": 1, "connected": 1,
                "members": [ { "role": "ceo", "roles": ["ceo", "..."], "av": 3, "connected": true, "bot": true } ],
@@ -308,7 +323,7 @@ Everything the projector needs, no device ids. Send only to sockets that proved 
                           "blocked": false, "value": 6, "outcome": "meh", "real": { "text": "...", "kind": "contract", "matched": true, "src": "..." } } } ],
   "revealed": [ ],
   "events": [ ],
-  "drill":   { "finals": { "acquire": 0, "merge": 0, "ally": 0 }, "count": 0,
+  "drill":   { "stage": "intro", "finals": { "acquire": 0, "merge": 0, "ally": 0 }, "count": 0,
                "acquire": { "pros": [0,0,0,0], "cons": [0,0,0,0] }, "merge": { }, "ally": { }, "sent": 0 },
   "summary": { "failureRate": 0.17, "failed": 1, "total": 6, "counts": { "success": 1, "meh": 4, "failed": 1, "blocked": 0 }, "solo": ["pepsico", "..."], "benchmark": 0.7 },
   "bots": { "on": true, "groups": 6 }
@@ -319,6 +334,19 @@ Everything the projector needs, no device ids. Send only to sockets that proved 
   fake player. `size` counts seated members, `away` the phones gone longer than 25 s (they hold no role).
   `deal` is the team's deal id; `voting` the id of its open proposal ballot; `incoming` its open incoming ballot ids; `checks` how many
   investigations it has used. A team added by admin `claim` with no phones has `size: 0`.
+- `coldOpen`: present during the phone opening. Contains `scenario`, `stage`, and `counts` (one set of
+  `buy`, `merge`, and `team` tallies per round). The active poll also exposes `voteEndsAt`.
+- `"teamRanking"`: present from reveal through wrap. Contains `rows` (one row per participating numbered group,
+  including groups without a deal) and `activityComplete`. Each row identifies the group and company
+  (`grp`, `co`, `name`) and deal (`dealId`, `kind`, `outcome`), if any. Its `total` is the base
+  deal score (`base`, or 0 without a deal), early-close points (`speed`), and floor points (`manual`).
+  `awards` lists the observed reasons, worth +1 each. The first three unblocked market closes earn
+  +3, +2, and +1, with the same speed points for both numbered groups in a deal. `closePlace` and
+  `closeMs` report the eligible close’s order and elapsed market time where recorded.
+  `proposals`, `offers`, and `closed` count proposals that opened a group vote, proposals sent as offers,
+  and unblocked deals closed, respectively. The projector flags two or more proposals with zero or one
+  close for discussion. Older rooms may have incomplete activity, with unknown proposal or offer counts
+  shown as `null`. Rows sort by total, then base score, then group number.
 - `counts.free`: companies with no group and no deal. `counts.held`: true while the Computer says no to new offers so
   a late group can still pick (see `houseHeld`). The M panel shows both.
 - `companies`: all of data.js in order. `status`: `open` (unclaimed, in the Computer's hands), `team`, `deal`. `deal` is the deal id.
@@ -411,6 +439,7 @@ A duplicate or no-change message returns `ok: true` with no reason.
 
 | `screen` | When | Draw |
 |---|---|---|
+| `coldOpen` | room in the opening polls or discussion | The current poll, the pilot offer, or an opening discussion cue. |
 | `group` | phase join/deal, not in a team | "Your group number?" buttons 1-12 (`groups.sizes`) |
 | `pick` | in a team, no company yet, first member | A gold "Group N" chip with "Wrong group? Change it" beside it at the top, then "Pick your company" (14 tiles, taken ones show "Group N") |
 | `waitpick` | same, not the first member | The same "Group N" chip and "Wrong group? Change it" at the top, then "Pick your group's company" plus "Anyone in your group can pick. First pick wins." and the picker |
@@ -420,7 +449,7 @@ A duplicate or no-change message returns `ok: true` with no reason.
 | `deal` | phase deal, team has a deal | "Deal made! Wait for the reveal" |
 | `eyes` | reveal/mirror, result not visible yet (also anyone not in a team) | "Eyes up!" |
 | `result` | reveal/mirror, result visible | the team's result card (`view.result`) |
-| `drill` | phase drill | the drill (client steps ACQUIRE, MERGE, ALLY, Final; `drill.sent` true shows "Sent!") |
+| `drill` | phase drill | a waiting story cue in `intro`, a ballot in `open` (client steps ACQUIRE, MERGE, ALLY, Final; `drill.sent` true shows "Sent!"), or individual feedback in `released` |
 | `wrap` | phase wrap | room failure rate vs 70%, "Thanks for playing" |
 
 `demoPhoneViews(data)` returns `{ [name]: view }` for `play/?demo=<name>`. Each value is a real `viewFor` result plus

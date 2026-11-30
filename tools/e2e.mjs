@@ -138,7 +138,7 @@ async function main() {
   for (const s of [1, 2, 3]) await admin({ op: 'step', step: s });
   check(await waitFor(() => pv.phase === 'deal' && pv.timer.endsAt && P.g4p1.v.screen === 'floor'), 'step 3 opens the deal window; phones on the floor');
   const leftMs = pv.timer.endsAt - pv.now;
-  check(leftMs > 295000 && leftMs <= 300000, 'window is 5:00 (' + Math.round(leftMs / 1000) + ' s left)');
+  check(leftMs > 595_000 && leftMs <= 600_000, 'window is 10:00 (' + Math.round(leftMs / 1000) + ' s left)');
 
   // size rule
   const big = await P.g4p1.send({ t: 'propose', to: 'poppi', kind: 'merge' });
@@ -283,7 +283,9 @@ async function main() {
   const late = new Phone('late1');
   await admin({ op: 'step', step: 7 });
   const drillers = all.filter((p) => p !== P.g6p1).concat([late]);
-  check(await waitFor(() => drillers.every((p) => p.v.screen === 'drill')), 'step 7: every phone (late one too) on the drill');
+  check(await waitFor(() => pv.drill?.stage === 'intro'), 'step 7 begins with the delivery case story');
+  await admin({ op: 'drillOpen' });
+  check(await waitFor(() => drillers.every((p) => p.v.screen === 'drill' && p.v.drill?.stage === 'open')), 'opening the ballot admits every phone, including the late arrival');
   const bad = await P.g1p1.send({ t: 'drill', picks: { acquire: { pro: 0 } }, final: 'merge' });
   check(!bad.ok, 'incomplete drill refused: "' + bad.reason + '"');
   let n = 0;

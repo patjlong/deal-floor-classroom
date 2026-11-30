@@ -84,7 +84,7 @@ export async function createRoom(opts = {}) {
   const f = opts.fetch || globalThis.fetch.bind(globalThis);
   let res;
   try {
-    res = await f(originOf(opts) + '/api/room', { method: 'POST' });
+    res = await f(originOf(opts) + '/api/room' + (opts.intro === undefined ? '' : '?intro=' + encodeURIComponent(opts.intro)), { method: 'POST' });
   } catch (e) {
     const err = new Error('No connection. Check the Wi-Fi and try again.');
     err.reason = err.message;
@@ -155,6 +155,7 @@ export function connect(opts = {}) {
   let lastGen = -Infinity;
   let lastSeq = -1;
   let seq = 0;
+  const postAborts = new Set();
   const pending = new Map();   // rid -> { socket, finish }
 
   function finishSocketSends(socket, result) {
@@ -386,12 +387,11 @@ export function connect(opts = {}) {
           markUp();
           if (body.view) deliver(body.view);
         } catch (e) {
-          clearTimeout(killer);
           if (run !== pollRun || closed) return;
           pollUp = false;
           markDown();
           await sleep(backoff());
-        }
+        } finally { clearTimeout(killer); }
       }
     })();
   }
@@ -418,10 +418,11 @@ export function connect(opts = {}) {
   async function post(msg) {
     if (!doFetch) return { ok: false, reason: 'No connection.' };
     let last = { ok: false, reason: 'No connection. Trying again.' };
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 3 && !closed; i++) {
       // each try gets POST_TIMEOUT_MS: a request that hangs on bad Wi-Fi is cut off and tried again (same id)
       const ctl = typeof AbortController === 'function' ? new AbortController() : null;
       let tm = null;
+      let cancel;
       try {
         const attempt = (async () => {
           const r = await doFetch(base + '/msg', {
@@ -435,23 +436,29 @@ export function connect(opts = {}) {
           return { res: r, body: b };
         })();
         const timeout = new Promise((resolve, reject) => {
-          tm = setTimeout(() => {
+          cancel = () => {
             try { if (ctl) ctl.abort(); } catch (e) { /* ignore */ }
-            reject(new Error('timeout'));
-          }, postTimeoutMs);
+            reject(new Error('request cancelled'));
+          };
+          postAborts.add(cancel);
+          tm = setTimeout(cancel, postTimeoutMs);
         });
         attempt.catch(() => { /* an aborted or late attempt is ignored */ });
         timeout.catch(() => { /* the race below reports it */ });
         const { res, body } = await Promise.race([attempt, timeout]);
+        if (closed) break;
         if (body && typeof body.ok === 'boolean') {
           if (res.status === 404 && body.reason === 'No such room.') markGone('This game is not running.');
           return { ok: body.ok, reason: body.reason || '' };
         }
         if (res.status >= 400 && res.status < 500) return { ok: false, reason: 'Something went wrong. Try again.' };
-      } catch (e) { /* network or timeout: retry */ } finally { clearTimeout(tm); }
-      await sleep(400 * (i + 1));
+      } catch (e) { /* network or timeout: retry */ } finally {
+        clearTimeout(tm);
+        postAborts.delete(cancel);
+      }
+      if (!closed && i < 2) await sleep(400 * (i + 1));
     }
-    return last;
+    return closed ? { ok: false, reason: 'Closed.' } : last;
   }
 
   // The same message id is reused on every retry, so the engine drops a duplicate that was already applied.
@@ -490,6 +497,7 @@ export function connect(opts = {}) {
       clearTimeout(wsRetryTimer);
       stopPing();
       stopPoll();
+      for (const cancel of postAborts) cancel();
       try { if (ws) ws.close(); } catch (e) { /* ignore */ }
       ws = null;
       finishSocketSends(null, { ok: false, reason: 'Closed.' });

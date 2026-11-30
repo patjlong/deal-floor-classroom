@@ -18,6 +18,7 @@ const done = (n) => () => { if (n && n.parentNode) n.parentNode.removeChild(n); 
 
 /* ---------- Blender motion overlays (optional) ---------- */
 const pool = {};
+const playback = new WeakMap();
 export function preloadMotion() {
   const m = motionManifest();
   const ml = motionLayer();
@@ -36,7 +37,7 @@ export function preloadMotion() {
     v.className = 'mv';
     v.src = url;
     v.addEventListener('error', () => { delete pool[key]; v.remove(); });
-    v.addEventListener('ended', () => { v.style.display = 'none'; });
+    v.addEventListener('ended', () => { if (v.ended) v.style.display = 'none'; });
     ml.appendChild(v);
     pool[key] = v;
   });
@@ -46,12 +47,25 @@ export function playMotion(key, x, y, w, h) {
   const v = pool[key];
   if (!v) return false;
   try {
+    const attempt = {};
+    playback.set(v, attempt);
     v.style.cssText = `display:block;left:${x - w / 2}px;top:${y - h / 2}px;width:${w}px;height:${h}px`;
     v.currentTime = 0;
     const p = v.play();
-    if (p && p.catch) p.catch(() => { v.style.display = 'none'; });
+    if (p && p.catch) p.catch(() => { if (playback.get(v) === attempt) v.style.display = 'none'; });
     return true;
-  } catch (e) { return false; }
+  } catch (e) { v.style.display = 'none'; return false; }
+}
+
+// Keep preloaded buffers. Late rejections belong to the play attempt that created them.
+export function clearEffects() {
+  for (const video of Object.values(pool)) {
+    playback.delete(video);
+    if (video.style.display !== 'block') continue;
+    video.pause();
+    video.style.display = 'none';
+  }
+  layer()?.replaceChildren();
 }
 
 /* ---------- small building blocks ---------- */
@@ -68,14 +82,16 @@ export function shake(target, amt = 10, dur = 0.5) {
 }
 function ring(x, y, color, delay = 0, size = 300, w = 8) {
   const g = gsap();
+  if (!g) return;
   const n = el(`<div class="ring" style="left:${x}px;top:${y}px;width:${size}px;height:${size}px;margin:${-size / 2}px 0 0 ${-size / 2}px;border:${w}px solid ${color};box-shadow:0 0 30px ${color}"></div>`);
-  if (!g || !n) return;
+  if (!n) return;
   g.fromTo(n, { scale: 0.12, opacity: 0.95 }, { scale: 1, opacity: 0, duration: 1.0, delay, ease: 'power2.out', onComplete: done(n) });
 }
 function popIcon(html, x, y, size, delay = 0, hold = 0.9) {
   const g = gsap();
+  if (!g) return;
   const n = el(`<div class="pop" style="left:${x}px;top:${y}px;width:${size}px;height:${size}px;margin:${-size / 2}px 0 0 ${-size / 2}px">${html}</div>`);
-  if (!g || !n) return n;
+  if (!n) return;
   g.fromTo(n, { scale: 0, opacity: 0, rotation: -25 }, { scale: 1, opacity: 1, rotation: 0, duration: 0.5, delay, ease: 'back.out(2.2)' });
   g.to(n, { scale: 1.25, opacity: 0, duration: 0.5, delay: delay + 0.5 + hold, ease: 'power2.in', onComplete: done(n) });
   return n;
@@ -128,13 +144,15 @@ export function mergeFuse(a, b, x, y) {
       .to(n, { scale: 1.3, duration: 0.12, ease: 'power4.out' })
       .to(n, { x: 0, y: 0, scale: 1, duration: 0.8, ease: 'elastic.out(1,0.5)', onComplete: () => { n.style.zIndex = z; } }, '+=0.15');
   });
-  g.delayedCall(0.62, () => {
+  const tile = a.el || b.el;
+  if (!tile) return;
+  g.to(tile, { duration: 0.62, onComplete: () => {
     flash('#2EE59D', 0.42, 0.7);
     ring(x, y, '#2EE59D', 0, 360, 10);
     ring(x, y, '#ffffff', 0.12, 260, 6);
     popIcon(imgOrEmoji('kind.merge', '\u{1F517}', 'file'), x, y, 180, 0, 0.7);
     for (let i = 0; i < 22; i++) spark(x, y, '#2EE59D');
-  });
+  } });
 }
 // TEAM UP: handshake pulse rings.
 export function handshake(x, y) {
@@ -155,8 +173,7 @@ export function gavelSlam(x, y, shakeTarget, o = {}) {
   const html = imgOrEmoji('risk.regulatory', '⚖️', 'file');
   const n = el(`<div class="gavel" style="left:${x}px;top:${y}px">${html}</div>`);
   if (!n) return;
-  g.fromTo(n, { y: -420, rotation: -35, scale: 1.4, opacity: 0 }, { y: -20, rotation: 0, scale: 1, opacity: 1, duration: 0.42, ease: 'power4.in' });
-  g.delayedCall(0.42, () => {
+  const impact = () => {
     flash('#FF1F3D', 0.5, 0.7);
     shake(shakeTarget, 16, 0.55);
     ring(x, y, '#FF4D5E', 0, 360, 12);
@@ -168,13 +185,16 @@ export function gavelSlam(x, y, shakeTarget, o = {}) {
       g.fromTo(tag, { scale: 3, opacity: 0, rotation: -14 }, { scale: 1, opacity: 1, rotation: -6, duration: 0.3, ease: 'power4.in' });
       g.to(tag, { opacity: 0, y: '-=20', duration: 0.5, delay: 1.8, onComplete: done(tag) });
     });
-  });
+  };
+  g.fromTo(n, { y: -420, rotation: -35, scale: 1.4, opacity: 0 },
+    { y: -20, rotation: 0, scale: 1, opacity: 1, duration: 0.42, ease: 'power4.in', onComplete: impact });
   g.to(n, { opacity: 0, y: '+=30', duration: 0.5, delay: 1.9, onComplete: done(n) });
 }
 function spark(x, y, color) {
   const g = gsap();
+  if (!g) return;
   const n = el(`<div class="spark" style="left:${x}px;top:${y}px;background:${color};box-shadow:0 0 12px ${color}"></div>`);
-  if (!g || !n) return;
+  if (!n) return;
   const a = rand(0, Math.PI * 2);
   const d = rand(60, 240);
   g.fromTo(n, { scale: rand(0.6, 1.6), opacity: 1 }, { x: Math.cos(a) * d, y: Math.sin(a) * d, scale: 0, opacity: 0, duration: rand(0.6, 1.1), ease: 'power2.out', onComplete: done(n) });
@@ -204,12 +224,12 @@ export function flyOrb(a, b, color = '#F5C451', dur = 0.9) {
   const len = Math.hypot(dx, dy) || 1;
   const cx = mx - (dy / len) * 50;
   const cy = my + (dx / len) * 50;
-  const o = { t: 0 };
+  n.travel = 0;
   g.set(n, { x: a.x, y: a.y });
-  g.to(o, {
-    t: 1, duration: dur, ease: 'power2.inOut',
+  g.to(n, {
+    travel: 1, duration: dur, ease: 'power2.inOut',
     onUpdate: () => {
-      const t = o.t;
+      const t = n.travel;
       const x = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * cx + t * t * b.x;
       const y = (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * cy + t * t * b.y;
       g.set(n, { x, y, scale: 1 + Math.sin(t * Math.PI) * 0.9 });
@@ -220,8 +240,9 @@ export function flyOrb(a, b, color = '#F5C451', dur = 0.9) {
 }
 function trail(x, y, color) {
   const g = gsap();
+  if (!g) return;
   const n = el(`<div class="trail" style="background:${color}"></div>`);
-  if (!g || !n) return;
+  if (!n) return;
   g.fromTo(n, { x, y, scale: 1, opacity: 0.8 }, { scale: 0, opacity: 0, duration: 0.5, onComplete: done(n) });
 }
 export function pulseAt(x, y, color = '#8B5CF6') { ring(x, y, color, 0, 220, 6); }

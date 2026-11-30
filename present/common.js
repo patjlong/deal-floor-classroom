@@ -27,6 +27,17 @@ export const rand = (a, b) => a + Math.random() * (b - a);
 export const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 export const gsap = () => window.gsap || null;
 
+// Delayed presenter work belongs to one mount, including a return to the same step.
+const sceneTimers = new Set();
+export function sceneLater(fn, ms) {
+  const timer = setTimeout(() => { sceneTimers.delete(timer); fn(); }, ms);
+  sceneTimers.add(timer);
+}
+export function clearSceneTimers() {
+  for (const timer of sceneTimers) clearTimeout(timer);
+  sceneTimers.clear();
+}
+
 export const qs = new URLSearchParams(location.search);
 export const demo = qs.has('demo') ? clamp(parseInt(qs.get('demo'), 10) || 0, 0, LAST_STEP) : null;
 export const animDemo = qs.get('anim') === '1';
@@ -65,9 +76,9 @@ export function revealOrder(view = S.view) {
 export const nowMs = () => Date.now() + S.skew;
 export function timeLeftMs() {
   const t = S.view && S.view.timer;
-  if (!t) return (CONFIG.dealSeconds || 300) * 1000;
+  if (!t) return CONFIG.dealSeconds * 1000;
   if (t.paused) return Math.max(0, t.left || 0);
-  if (!t.endsAt) return (t.seconds || CONFIG.dealSeconds || 300) * 1000;
+  if (!t.endsAt) return (t.seconds || CONFIG.dealSeconds) * 1000;
   return Math.max(0, t.endsAt - nowMs());
 }
 export function fmtTime(ms) {
@@ -77,6 +88,11 @@ export function fmtTime(ms) {
 export function teamOf(co) { return ((S.view && S.view.teams) || []).find((t) => t.co === co) || null; }
 export function dealOf(co) { return ((S.view && S.view.deals) || []).find((d) => d.a === co || d.b === co) || null; }
 export function groupLabel(g, house) { return g != null ? 'GROUP ' + g : house ? 'COMPUTER' : 'GROUP ?'; }
+export function rankingRows(view = S.view) {
+  const rows = view?.teamRanking?.rows;
+  return Array.isArray(rows) ? rows : [];
+}
+export function teamCompany(row) { return row.name || (row.co ? nameOf(row.co) : ''); }
 export function pageUrl(sub) {
   const u = new URL('../' + sub + '/', location.href);
   u.search = '';

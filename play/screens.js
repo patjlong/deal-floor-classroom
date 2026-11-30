@@ -131,7 +131,7 @@ export function connectingScreen(ctx) {
     main: h('div', { class: 'screen center' }, spinner('Joining the game...'), h('p', { class: 'room-tag' }, 'Room ' + (ctx.room || '')),
       slow ? h('p', { class: 'lead-p slow-line' }, 'Slow connection. Still joining...') : null,
       slow ? h('button', { class: 'btn ghost', type: 'button', onclick: () => ctx.act.reload() }, 'Try again') : null,
-      slow ? h('button', { class: 'link', type: 'button', onclick: () => ctx.act.changeRoom() }, 'Wrong letters? Type them again') : null),
+      h('button', { class: 'link room-exit', type: 'button', onclick: () => ctx.act.changeRoom() }, 'Exit')),
   };
 }
 
@@ -505,7 +505,11 @@ function drillTop(ctx, step) {
 export function drillScreen(ctx) {
   const view = ctx.view;
   const d = ctx.ui.drill;
-  if (view.drill?.answer) return { main: h('div', { class: 'screen sent' }, drillFeedback(view.drill)) };
+  if (view.drill?.answer) return { main: h('div', { class: 'screen sent' }, drillFeedback(view.drill, !!view.me)) };
+  if (view.drill?.stage === 'intro') return {
+    main: h('section', { class: 'screen center' }, h('h1', {}, 'DoorDash + Instacart'),
+      h('p', { class: 'lead-p' }, 'Follow the grocery case on the projector. Your ballot opens here when the presenter is ready.')),
+  };
   const sent = view.drill && view.drill.sent && !d.edit;
   if (sent) return drillSent(ctx);
   const step = d.step;
@@ -516,7 +520,7 @@ export function drillScreen(ctx) {
         h('h1', {}, 'One real deal.'),
         // the art carries both logos (drill.delivery), so no second logo row
         art('drill.delivery', '\u{1F6D2}', 'drill-art'),
-        h('div', { class: 'card' }, DRILL.facts.map((f) => h('p', { class: 'fact' }, f)))),
+        h('div', { class: 'card' }, h('p', { class: 'fact' }, 'Should DoorDash acquire Instacart, merge with it, or work with it as a partner?'))),
       dock: h('div', { class: 'dock' },
         h('p', { class: 'dock-task' }, 'Pick 1 FOR and 1 AGAINST for each path.'),
         h('button', { class: 'btn primary xl', type: 'button', onclick: () => ctx.act.drillGo('acquire') }, 'Start')),
@@ -580,30 +584,32 @@ function drillSent(ctx) {
   const view = ctx.view;
   const fin = view.drill && view.drill.final;
   const main = h('div', { class: 'screen sent' + (ctx.fresh ? ' fresh' : '') },
-    h('div', { class: 'check-ring' }, h('span', {}, '✓')),
     h('h1', {}, 'Sent!'),
     fin && DRILL.options[fin] ? h('div', { class: 'card calm' }, kindArt(DRILL_ART[fin], 'md'), h('div', {}, h('small', {}, 'Your final pick'), h('b', {}, DRILL.options[fin].label))) : null,
     h('p', { class: 'lead-p' }, 'Eyes up. Your result will appear when the presenters reveal the real-world choice.'),
     h('button', { class: 'link', type: 'button', onclick: () => ctx.act.drillChange() }, 'Change my pick'));
-  if (ctx.fresh) setTimeout(() => confetti(main, 30, { sprite: confettiSprite() }), 200);
   return { main };
 }
 
-function drillFeedback(drill, showExamples = true) {
+function drillFeedback(drill, seated) {
   if (!drill?.answer) return null;
-  const pick = DRILL.options[drill.final]?.label;
+  const pick = drill.sent && DRILL.options[drill.final]?.label;
   const answer = DRILL.options[drill.answer].label;
-  const matched = drill.final === drill.answer;
+  const matched = drill.sent && drill.final === drill.answer;
   const title = matched ? 'Matched the real deal!' : pick ? 'Different from the real deal' : 'Real-world answer';
   return h('section', { class: 'drill-feedback' + (matched ? ' match' : pick ? ' different' : ''), 'aria-label': 'Exam drill result' },
+    matched ? h('span', { class: 'drill-reward-check', 'aria-hidden': 'true' }, '✓') : null,
     h('h2', {}, title),
-    h('p', {}, pick ? 'You chose ' + pick + '. ' : '', h('b', {}, 'Announced choice: ' + answer + '.')),
+    h('p', {}, pick ? 'You chose ' + pick + '. ' : seated ? 'You did not submit a final pick. ' : 'Observing this case. No pick recorded. ', h('b', {}, 'Announced choice: ' + answer + '.')),
     h('p', {}, DRILL.answer.summary),
     matched ? h('p', {}, h('b', {}, 'Show this screen for candy.')) : null,
-    showExamples ? h('details', {},
+    h('details', {},
       h('summary', {}, 'Compare the three trade-offs'),
-      h('ul', {}, DRILL_STEPS.map((key) =>
-        h('li', {}, h('b', {}, DRILL.options[key].label + ' '), DRILL.answer.examples[key])))) : null);
+      h('ul', {}, DRILL_STEPS.map((key) => {
+        const reasons = drillRecap(drill.picks, DRILL.options, key);
+        return h('li', {}, h('b', {}, DRILL.options[key].label + ' '), DRILL.answer.examples[key],
+          reasons ? h('p', {}, 'Your reasons for and against: ', reasons.pro, ' / ', reasons.con) : null);
+      }))));
 }
 
 export function endedScreen(ctx) {
@@ -627,7 +633,7 @@ export function wrapScreen(ctx) {
   return {
     main: h('div', { class: 'screen wrap' + (ctx.fresh ? ' fresh' : '') },
       h('small', { class: 'card-k' }, 'THIS ROOM'),
-      drillFeedback(ctx.view.drill, false),
+      drillFeedback(ctx.view.drill, !!ctx.view.me),
       ...stats,
       h('div', { class: 'thanks' }, team && team.co ? logo(team.co, 'chip') : null, h('h1', {}, 'Thanks for playing!'), h('p', { class: 'lead-p' }, 'Weigh all three options. Then pick and defend your choice.'))),
   };

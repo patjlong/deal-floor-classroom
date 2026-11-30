@@ -31,7 +31,7 @@ export const ROLES = {
 
 // Teaching-model constants. Tuned by tools/sim.mjs. Change numbers here only.
 export const CONFIG = {
-  dealSeconds: 300,
+  dealSeconds: 600,
   fitPerMatch: 10,
   audienceBonus: 5,
   successAt: 15,
@@ -100,6 +100,12 @@ const VERB = {
 
 // The data.js kind label without its "TEAM UP: " prefix, for use inside a ticker sentence ("Waymo + Uber: Contract.").
 const kindWord = (data, kind) => String(data.KINDS[kind].label).replace(/^TEAM UP: /, '');
+
+// Old room snapshots have no gate: their ballot was already open.
+function drillStage(s) {
+  if (s.drillRevealed) return 'released';
+  return s.drillOpen === false ? 'intro' : 'open';
+}
 
 const DRILL_KEYS = ['acquire', 'merge', 'ally'];
 const BAD_KEYS = ['__proto__', 'constructor', 'prototype'];
@@ -250,6 +256,8 @@ function removeBots(s, now) {
 
 function cloneState(s) {
   const c = { ...s };
+  c.activity = { ...s.activity };
+  c.awards = { ...s.awards };
   c.teams = {};
   for (const g of Object.keys(s.teams)) {
     const t = s.teams[g];
@@ -269,6 +277,12 @@ function cloneState(s) {
 }
 
 function emit(s, now, type, fields) {
+  if (type === 'propose' || type === 'offer') {
+    const grp = fields.grp;
+    const key = type === 'propose' ? 'proposals' : 'offers';
+    const counts = s.activity[grp] || {};
+    s.activity[grp] = { ...counts, [key]: (counts[key] || 0) + 1 };
+  }
   s.events.push({ id: s.nextEvent++, ts: now, type, ...fields });
   if (s.events.length > CONFIG.maxEvents) s.events.splice(0, s.events.length - CONFIG.maxEvents);
 }
@@ -286,12 +300,26 @@ function prune(s) {
 
 // ---------- creation ----------
 
+const coldStages = ['vote1', 'results1', 'evidence', 'vote2', 'results2', 'comparison', 'hold', 'join'];
+
+const coldVoteMs = { vote1: 120000, vote2: 90000 };
+
+function enterColdStage(cold, stage, now) {
+  const next = { ...cold, stage };
+  if (coldVoteMs[stage]) next.voteEndsAt = now + coldVoteMs[stage];
+  else delete next.voteEndsAt;
+  return next;
+}
+
 export function createGame(data = DEFAULT_DATA, opts = {}) {
   const s = {
     v: 2,
     gen: opts.gen || 1,
     phase: 'join',
     step: 0,
+    activityComplete: true,
+    activity: {},
+    awards: {},
     dealStartAt: null,
     dealEndsAt: null,
     paused: false,
@@ -303,6 +331,7 @@ export function createGame(data = DEFAULT_DATA, opts = {}) {
     ballots: [],
     revealed: [],
     drills: {},
+    drillOpen: false,
     events: [],
     nextEvent: 1,
     nextOffer: 1,
@@ -314,6 +343,9 @@ export function createGame(data = DEFAULT_DATA, opts = {}) {
     seq: opts.seq || 0,
     t: 0,
   };
+  if (['beverage', 'food-truck'].includes(opts.intro)) {
+    s.coldOpen = enterColdStage({ scenario: opts.intro, votes: {} }, 'vote1', opts.now ?? Date.now());
+  }
   if (opts.phase && PHASES.includes(opts.phase)) {
     s.phase = opts.phase;
     s.step = STEP_PHASE.indexOf(opts.phase);
@@ -418,6 +450,8 @@ function makeDeal(s, a, b, kind, now, offerId) {
     house: !ta || !tb,
     at: now,
   };
+  deal.inMarket = s.phase === 'deal';
+  if (deal.inMarket && Number.isFinite(s.dealStartAt) && now >= s.dealStartAt) deal.closeMs = now - s.dealStartAt;
   if (offerId) deal.offer = offerId;
   // what each side's Due Diligence had checked about the other company (the reveal credits a check it made)
   const known = [];
@@ -601,6 +635,12 @@ function addPlayer(s, dev, grp, now) {
 }
 
 function phaseChange(s, phase, now) {
+  // Upgrade pre-gate rooms at their first drill. Preserve a legacy ballot already in progress,
+  // including an empty one when its presenter steps back and returns.
+  if (s.drillOpen === undefined) {
+    if (s.phase === 'drill' || s.phase === 'wrap') s.drillOpen = true;
+    else if (phase === 'drill') s.drillOpen = !!s.drillRevealed || Object.keys(s.drills).length > 0;
+  }
   if (s.phase === 'deal' && phase !== 'deal') {
     for (const b of s.ballots) cancelBallot(s, b, now, 'window');
     expireOffers(s, now, null, 'window');
@@ -622,7 +662,7 @@ function phaseChange(s, phase, now) {
 // ---------- phases and time ----------
 
 export function setPhase(state, phase, now) {
-  if (!PHASES.includes(phase) || state.phase === phase) return state;
+  if (state.coldOpen || !PHASES.includes(phase) || state.phase === phase) return state;
   const s = cloneState(state);
   const at = Number.isFinite(now) ? now : state.t;
   phaseChange(s, phase, at);
@@ -699,7 +739,7 @@ export function botsBusy(state, lateToo = false) {
     }
     return false;
   }
-  if (state.phase === 'drill') return !state.drillRevealed && Object.keys(state.players).some((d) => isBot(d) && !state.drills[d]);
+  if (state.phase === 'drill') return drillStage(state) === 'open' && Object.keys(state.players).some((d) => isBot(d) && !state.drills[d]);
   return false;
 }
 
@@ -712,6 +752,14 @@ export function botsDue(state, now, opts) {
 export function tick(state, now, opts) {
   if (state.ended) return state;
   if (typeof now !== 'number' || !Number.isFinite(now)) return state;
+  const cold = state.coldOpen;
+  if (cold && coldVoteMs[cold.stage]) {
+    const legacy = !Number.isFinite(cold.voteEndsAt);
+    if (legacy || now >= cold.voteEndsAt) {
+      const stage = legacy ? cold.stage : cold.stage === 'vote1' ? 'results1' : 'results2';
+      state = { ...state, coldOpen: enterColdStage(cold, stage, now), t: now, seq: state.seq + 1 };
+    }
+  }
   const windowDue = state.phase === 'deal' && !state.paused && state.dealEndsAt != null && now >= state.dealEndsAt;
   const ballotDue = state.ballots.some((b) => b.status === 'open' && now >= b.expiresAt);
   const botDue = botsDue(state, now, opts);
@@ -750,6 +798,7 @@ export function nextAlarm(state, opts) {
   if (state.ended) return null;
   let at = null;
   const min = (x) => { if (Number.isFinite(x) && (at === null || x < at)) at = x; };
+  if (coldVoteMs[state.coldOpen?.stage]) min(state.coldOpen.voteEndsAt);
   for (const b of state.ballots) if (b.status === 'open') min(b.expiresAt);
   for (const d of Object.keys(state.players)) min(awayAt(state.players[d]));
   if (state.phase === 'deal' && !state.paused && state.dealEndsAt != null) min(state.dealEndsAt);
@@ -763,6 +812,16 @@ function applyPlayer(s, msg, now) {
   const data = dataOf(s);
   const dev = msg.dev;
   if (!validDev(dev)) return E('bad');
+  if (s.coldOpen) {
+    const cold = s.coldOpen;
+    if (msg.t !== 'coldOpenVote' || ![1, 2].includes(msg.round) || cold.stage !== 'vote' + msg.round) return E('closed');
+    if (!['buy', 'merge', 'team'].includes(msg.choice)) return E('bad');
+    const previous = Object.hasOwn(cold.votes, dev) ? cold.votes[dev] : null;
+    if (!previous && Object.keys(cold.votes).length >= CONFIG.maxPlayers) return E('full');
+    if (previous?.[msg.round] === msg.choice) return 'noop';
+    s.coldOpen = { ...cold, votes: { ...cold.votes, [dev]: { ...previous, [msg.round]: msg.choice } } };
+    return true;
+  }
   switch (msg.t) {
     case 'join': {
       if (s.phase !== 'join' && s.phase !== 'deal') return E('closed');
@@ -879,7 +938,7 @@ function applyPlayer(s, msg, now) {
     }
     case 'drill': {
       // the drill is open on the drill and wrap screens only, for any phone (late arrivals too), up to maxPlayers
-      if (s.drillRevealed || (s.phase !== 'drill' && s.phase !== 'wrap')) return E('closed');
+      if (drillStage(s) !== 'open' || (s.phase !== 'drill' && s.phase !== 'wrap')) return E('closed');
       if (!s.drills[dev] && Object.keys(s.drills).length >= CONFIG.maxPlayers) return E('full');
       if (!isObj(msg.picks) || !DRILL_KEYS.includes(msg.final)) return E('badDrill');
       const picks = {};
@@ -896,16 +955,52 @@ function applyPlayer(s, msg, now) {
   }
 }
 
+const bonusReasons = ['discussion', 'negotiation', 'teamwork', 'diligence'];
+
 function applyAdmin(s, msg, now) {
+  if (msg.op === 'coldVoteTime') {
+    if (![1, 2].includes(msg.round) || ![-30, 30].includes(msg.seconds)) return E('bad');
+    const cold = s.coldOpen;
+    if (cold?.stage !== 'vote' + msg.round) return E('closed');
+    const voteEndsAt = cold.voteEndsAt + msg.seconds * 1000;
+    s.coldOpen = voteEndsAt <= now
+      ? enterColdStage(cold, 'results' + msg.round, now)
+      : { ...cold, voteEndsAt };
+    return true;
+  }
+  if (msg.op === 'coldOpenStage') {
+    const cold = s.coldOpen;
+    if (!cold) return msg.stage === 'join' ? 'noop' : E('closed');
+    if (cold.stage === msg.stage) return 'noop';
+    if (msg.stage === 'join') delete s.coldOpen;
+    else if (msg.stage === coldStages[coldStages.indexOf(cold.stage) + 1]) s.coldOpen = enterColdStage(cold, msg.stage, now);
+    else return E('closed');
+    return true;
+  }
+  if (s.coldOpen && msg.op !== 'end') return E('closed');
   const data = dataOf(s);
   switch (msg.op) {
+    case 'awardBonus': {
+      if (s.phase !== 'reveal') return E('closed');
+      if (!Number.isInteger(msg.grp) || !bonusReasons.includes(msg.reason) || typeof msg.on !== 'boolean') return E('bad');
+      if (!s.teams[msg.grp] && !s.deals.some(d => d.ga === msg.grp || d.gb === msg.grp)) return E('bad');
+      const awards = s.awards[msg.grp] || [];
+      if (awards.includes(msg.reason) === msg.on) return 'noop';
+      s.awards[msg.grp] = msg.on ? [...awards, msg.reason] : awards.filter(reason => reason !== msg.reason);
+      return true;
+    }
+    case 'drillOpen':
+      if (s.phase !== 'drill' || s.drillRevealed) return E('closed');
+      if (drillStage(s) === 'open') return 'noop';
+      s.drillOpen = true;
+      return true;
     case 'drillReveal':
+      if (drillStage(s) === 'intro') return E('closed');
       if (s.phase !== 'drill' && s.phase !== 'wrap') return E('closed');
       if (s.drillRevealed) return 'noop';
       s.drillRevealed = true;
       return true;
     case 'end':
-      if (s.phase !== 'wrap') return E('closed');
       s.ended = true;
       return true;
     case 'phase':
@@ -917,7 +1012,7 @@ function applyAdmin(s, msg, now) {
       if (!Number.isInteger(msg.step) || msg.step < 0 || msg.step >= STEP_PHASE.length) return E('bad');
       // A two-phone run starts as an ordinary class. After both leaders pick, Next can fill the
       // empty groups. Check the live seats here too in case a third person joined after the render.
-      if (msg.rehearsalFill === true && s.step === 0 && msg.step === 1 && !s.bots.on && !s.bots.rehearsal) {
+      if (msg.rehearsalFill === true && s.step === 0 && [1, 2].includes(msg.step) && !s.bots.on && !s.bots.rehearsal) {
         const humans = Object.keys(s.players).filter((dev) => !isBot(dev) && !isAway(s, dev));
         if (humans.length === 2 && humans.every((dev) => isConn(s, dev) && teamOfDev(s, dev)?.co)
           && s.players[humans[0]].grp !== s.players[humans[1]].grp) {
@@ -1092,11 +1187,13 @@ const ORDER_CIDS = 4;       // page ids remembered per pair (two projector tabs 
 function orderClass(msg) {
   if (msg.t === 'admin') {
     if (msg.op === 'step' || msg.op === 'phase') return 'step';
+    if (msg.op === 'awardBonus' && Number.isInteger(msg.grp) && bonusReasons.includes(msg.reason)) return 'award:' + msg.grp + ':' + msg.reason;
     if (msg.op === 'bots') return 'bots';
     if (msg.op === 'pause' || msg.op === 'resume' || msg.op === 'togglePause') return 'pause';
     return null;
   }
   if (msg.t === 'join' || msg.t === 'leave') return 'seat';
+  if (msg.t === 'coldOpenVote' && [1, 2].includes(msg.round)) return 'coldVote' + msg.round;
   if (msg.t === 'propose') return 'propose';
   if (msg.t === 'drill') return 'drill';
   if (msg.t === 'vote') return typeof msg.ballot === 'string' && msg.ballot.length <= 16 ? 'vote:' + msg.ballot : 'vote';
@@ -1138,6 +1235,7 @@ export function handle(state, msg, now) {
   if (base.ended) return msg.t === 'admin' && msg.op === 'end' ? stay(true) : stay(false, 'closed');
   const at = Number.isFinite(now) ? now : base.t;
   if (msg.t === 'admin' && msg.op === 'reset') {
+    if (base.coldOpen) return stay(false, 'closed');
     // the one admin op that replaces the whole game (generation and seq keep counting so clients redraw)
     const f = createGame(dataOf(base), { gen: base.gen + 1, seq: base.seq + 1 });
     f.t = at;
@@ -1560,6 +1658,13 @@ export function viewFor(state, dev, now) {
     return view;
   }
 
+  if (s.coldOpen) {
+    const { scenario, stage, votes } = s.coldOpen;
+    const round = coldStages.indexOf(stage) < 3 ? 1 : 2;
+    view.screen = 'coldOpen';
+    view.coldOpen = { scenario, stage, choice: votes[dev]?.[round] || null };
+    return view;
+  }
   // roles go by the seated members (ghosts left by another browser hold no role)
   let seats = team ? seatedMembers(s, team) : [];
   let myIdx = seats.indexOf(dev);
@@ -1665,10 +1770,39 @@ export function viewFor(state, dev, now) {
   if (phase === 'wrap') view.wrap = wrapView(s);
   if (phase === 'drill' || phase === 'wrap') {
     const d = s.drills[dev];
-    view.drill = { sent: !!d, final: d ? d.final : null, picks: d ? d.picks : null };
+    view.drill = { stage: drillStage(s), sent: !!d, final: d ? d.final : null, picks: d ? d.picks : null };
     if (s.drillRevealed) view.drill.answer = data.DRILL?.answer?.final || 'acquire';
   }
   return view;
+}
+
+function teamRanking(s, data, teams, scored) {
+  // Legacy player deals carry their originating offer. Legacy manual entries have no phase marker.
+  const closes = scored.filter(d => !d.blocked && (d.inMarket ?? !!d.offer) && Number.isFinite(d.at))
+    .sort((a, b) => a.at - b.at || Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  const groups = new Set(teams.filter(t => t.co || t.size).map(t => t.grp));
+  for (const d of scored) for (const grp of [d.ga, d.gb]) if (Number.isInteger(grp)) groups.add(grp);
+  const rows = Array.from(groups, grp => {
+    const deals = scored.filter(d => d.ga === grp || d.gb === grp);
+    const d = deals[0];
+    const co = d ? (d.ga === grp ? d.a : d.b) : s.teams[grp]?.co ?? null;
+    const place = d ? closes.indexOf(d) + 1 : 0;
+    const speed = place && place <= 3 ? 4 - place : 0;
+    const awards = [...(s.awards?.[grp] || [])];
+    const base = d?.value ?? 0;
+    const counts = s.activity?.[grp];
+    return {
+      grp, co, name: co ? cname(data, co) : null, dealId: d?.id ?? null,
+      kind: d?.kind ?? null, outcome: d?.outcome ?? null, base, speed,
+      closePlace: place || null, closeMs: place ? d.closeMs ?? null : null,
+      manual: awards.length, awards, total: base + speed + awards.length,
+      proposals: counts?.proposals ?? (s.activityComplete ? 0 : null),
+      offers: counts?.offers ?? (s.activityComplete ? 0 : null),
+      closed: deals.filter(deal => !deal.blocked).length,
+    };
+  });
+  rows.sort((a, b) => b.total - a.total || b.base - a.base || a.grp - b.grp);
+  return { rows, activityComplete: s.activityComplete === true };
 }
 
 export function presenterView(state, now) {
@@ -1724,8 +1858,18 @@ export function presenterView(state, now) {
       held: houseHeld(s),         // true: the Computer says no to new offers, so a late group can still pick
     },
     teams,
+    ...(PHASES.indexOf(s.phase) >= 2 && { teamRanking: teamRanking(s, data, teams, sum.scored) }),
     companies,
     ballots: open.map(ballotP),
+    ...(s.coldOpen && { coldOpen: {
+      scenario: s.coldOpen.scenario, stage: s.coldOpen.stage,
+      ...(coldVoteMs[s.coldOpen.stage] && { voteEndsAt: s.coldOpen.voteEndsAt }),
+      counts: [1, 2].map(round => {
+        const counts = { buy: 0, merge: 0, team: 0 };
+        for (const vote of Object.values(s.coldOpen.votes)) if (vote[round]) counts[vote[round]]++;
+        return counts;
+      }),
+    } }),
     recentBallots: s.ballots.filter((b) => b.status !== 'open').slice(-6).map((b) => ({ ...ballotP(b), why: b.why || null })),
     offers: s.offers.filter((o) => o.status === 'pending').map((o) => ({ ...o })),
     recentOffers: s.offers.filter((o) => o.status !== 'pending').slice(-8).map((o) => ({ ...o })),
@@ -1742,7 +1886,7 @@ export function presenterView(state, now) {
     }),
     revealed: s.revealed.slice(),
     events: s.events.slice(),
-    drill: { ...drillTally(s), sent: drillDevs(s).length, ...(s.drillRevealed ? { revealed: true } : {}) },
+    drill: { stage: drillStage(s), ...drillTally(s), sent: drillDevs(s).length, ...(s.drillRevealed ? { revealed: true } : {}) },
     summary: {
       failureRate: sum.failureRate, failed: sum.failed, total: sum.total, counts: sum.counts, solo: sum.solo,
       benchmark: CONFIG.benchmarkFail,
@@ -1885,7 +2029,7 @@ export function botStep(state, now, rng = Math.random) {
     }
   }
 
-  if (state.phase === 'drill') {
+  if (state.phase === 'drill' && drillStage(state) === 'open') {
     for (const dev of Object.keys(state.players)) {
       if (!isBot(dev) || state.drills[dev] || rng() > 0.3) continue;
       const picks = {};
@@ -1947,6 +2091,7 @@ export function fakeGameRun(data, opts = {}) {
   if (rank >= PHASES.indexOf('drill')) {
     now += 1000;
     admin({ op: 'phase', phase: 'drill' });
+    admin({ op: 'drillOpen' });
     const extra = opts.drillers ?? 8;
     for (let i = 0; i < extra; i++) {
       const picks = {};
@@ -2092,6 +2237,7 @@ export function demoPhoneViews(data) {
   // Strategy drill
   adm({ op: 'phase', phase: 'mirror' });
   adm({ op: 'phase', phase: 'drill' });
+  adm({ op: 'drillOpen' });
   const picks = { acquire: { pro: 0, con: 1 }, merge: { pro: 2, con: 0 }, ally: { pro: 3, con: 2 } };
   snap('drill-acquire', d(3, 1), { step: 'acquire', picks: {} });
   snap('drill-merge', d(3, 1), { step: 'merge', picks: { acquire: picks.acquire } });

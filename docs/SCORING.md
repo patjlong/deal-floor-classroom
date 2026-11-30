@@ -54,11 +54,14 @@ node --input-type=module -e "import * as data from './shared/data.js'; import {s
 
 | Metric | How it is made |
 | --- | --- |
-| Market clock and counters | The room sets a five-minute window and shows the active groups and completed deals. The facilitator can pause it or adjust time. |
-| Deal ranking | Completed deals are sorted by their numeric value, highest first. The outcome stamp tells students why a high rank across the room can still be MEH. |
+| Market clock and counters | The room sets a ten-minute window and shows the active groups and completed deals. The facilitator can pause it or adjust time. |
+| Team ranking | Each numbered group has its own row, including groups without a deal. Total points are base deal score (0 with no deal) plus early-close points and floor points. The deal card still shows the base score and its outcome stamp. |
+| Early-close points | The first three eligible closes during the market earn +3, +2, and +1. Both numbered groups in the same deal receive the same speed points. Times are elapsed from the market start. |
+| Floor points | The presenter can give a group +1 each for Good discussion, Strong negotiation, Teamwork, and Due diligence. The dialog shows awarded reasons and allows undo. |
+| Team activity | Proposals started counts tries that began a group vote. Offers sent counts proposals that moved to an offer. Deals closed counts the group's closes, including a deal it accepted. Discussion cues flag two or more tries with no close, or two or more tries with one close. The activity counts are discussion inputs. Older rooms may have incomplete counts. |
 | Room failure rate | Failed deals divided by all completed deals, rounded to a percentage for display. Blocked deals are failures. MEH deals count in the denominator. A company with no deal stays out of both counts. With zero completed deals the projector shows no room rate. |
 | Real-life match on a deal | The selected structure matches an authored historical pairing. For Buy and Stake the buyer must match too. The annotation is separate from game points. |
 | Capstone response count | Each device can submit one reason for and one against each of Acquire, Merge, and Ally, plus one final choice. A revision replaces its earlier submission until reveal. The projector counts the reasons and final picks across submitted devices. |
-| Capstone feedback | Green matches the announced real-world structure. Red is a different final pick. A phone with no submission gets a neutral answer card. Reasons are discussion inputs. The match check uses the final strategy only. |
+| Capstone feedback | The projector shows the announced **Acquire** choice in gold. A matching phone shows a single green claim card through Wrap. A different final pick shows **Different from the real deal**. A phone with no submission gets a neutral answer card. Reasons are discussion inputs. The match check uses the final strategy only. |
 
 Practice bots can contribute to room activity. The capstone tally excludes bot submissions when there are multiple real participants and at least one real response. A solo rehearsal can still display the bot responses.

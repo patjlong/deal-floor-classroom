@@ -161,7 +161,7 @@ export function allDealt(view) {
 // sees: a deal id (its stamp just played on the driving page) or 'all' (the driving page reached the ranking, or
 // showed a screen's second beat). Returns what this page should do, or null:
 //   { idx }  on the reveal step, move FORWARD to this card (order.length = the ranking)
-//   { beat } on a screen with a second beat (hook, mirrors, drill), show it
+//   { beat } on a screen with a second beat (mirrors, drill), show it
 // Only forward: a page that went back by itself is never pulled. evs = the fresh events of one view.
 export const FOLLOW_SETTLE_MS = 1500;
 export function followSignal(evs, step, orderIds, idx, sinceStepMs, sinceLocalMs) {
@@ -176,7 +176,7 @@ export function followSignal(evs, step, orderIds, idx, sinceStepMs, sinceLocalMs
   if (BEAT_STEPS.includes(step) && rv.some((e) => e.deal === 'all')) return { beat: true };
   return null;
 }
-export const BEAT_STEPS = [1, 5, 6, 7];
+export const BEAT_STEPS = [5, 6, 7];
 
 // The projector moved to a new step and is still telling the server. Keep following its own step (not the server's
 // old one) until that write is answered; after that, 2.5 s of grace for the view to catch up.

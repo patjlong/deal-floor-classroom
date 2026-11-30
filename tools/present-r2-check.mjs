@@ -173,29 +173,6 @@ async function browser() {
   await shot(p, 'mirror-answer');
   await p.close();
 
-  /* hook: a build under 70% says Show all; after 70% → finishes the build, a second → shows the benchmark, a third moves on (round 3) */
-  p = await open('?demo=1');
-  await sleep(1200);
-  check(/Show all/.test(await p.evaluate(() => document.querySelector('#hint .next').textContent)), 'hook mid-build: the hint says → Show all');
-  await sleep(4600);   // past 70% of the hook build
-  await p.keyboard.press('ArrowRight');
-  await sleep(600);
-  check((await p.evaluate(() => window.__dealFloor.S.step)) === 1, 'hook at 70%+: one → finishes the build and stays on the hook');
-  await p.keyboard.press('ArrowRight');
-  await sleep(600);
-  check((await p.evaluate(() => window.__dealFloor.S.step)) === 1 && await p.evaluate(() => document.querySelector('.s1 .hands').classList.contains('answered')), 'hook: the second → shows the benchmark answer');
-  await p.keyboard.press('ArrowRight');
-  await sleep(600);
-  check((await p.evaluate(() => window.__dealFloor.S.step)) === 2, 'hook: the third → moves to the rules');
-  // ← to the hook: it mounts finished with the answer shown, so one → moves on again
-  await sleep(800);
-  await p.keyboard.press('ArrowLeft');
-  await sleep(900);
-  await p.keyboard.press('ArrowRight');
-  await sleep(600);
-  check((await p.evaluate(() => window.__dealFloor.S.step)) === 2, '← then → right away: a seen screen does not eat the press');
-  await p.close();
-
   /* drill: heading, task line, "1 answer in", ← asks first */
   p = await open('?demo=7&t=5');
   await sleep(1200);
@@ -221,12 +198,6 @@ async function browser() {
   await sleep(500);
   check((await p.evaluate(() => window.__dealFloor.S.step)) === 0 && /Close the panel/.test(await p.evaluate(() => document.querySelector('#toast').textContent)), 'M panel open: → does not move the game and says why');
   await p.keyboard.press('Escape');
-  await p.close();
-
-  /* hook: no stray space before the period */
-  p = await open('?demo=1&t=9');
-  await sleep(800);
-  check(await p.evaluate(() => /merger\.$/.test(document.querySelector('.s1 .vid em').textContent)), 'hook: the period sits inside the "a merger." chip');
   await p.close();
 
   /* wrap shows the sources note */

@@ -7,6 +7,7 @@
   "description": "A classroom simulation of mergers, acquisitions and strategic alliances",
   "scripts": {
     "build": "node tools/build-public.mjs",
+    "prestart": "node tools/build-public.mjs",
     "start": "node host/mini-host.mjs",
     "postinstall": "npm run build",
     "test": "node --test tests/*.test.mjs",

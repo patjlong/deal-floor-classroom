@@ -8,17 +8,23 @@ const listeners = [];
 
 export const BY_CO = Object.fromEntries(COMPANIES.map((c) => [c.id, c]));
 
-export async function loadManifest() {
+let pendingManifest = null;
+export function loadManifest() {
+  if (MANIFEST) return Promise.resolve(MANIFEST);
+  if (!pendingManifest) pendingManifest = fetchManifest().finally(() => { pendingManifest = null; });
+  return pendingManifest;
+}
+
+async function fetchManifest() {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), 4000) : null;
   try {
-    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-    const timer = ctl ? setTimeout(() => ctl.abort(), 4000) : null;
     const r = await fetch('../assets/manifest.json', { cache: 'no-cache', signal: ctl ? ctl.signal : undefined });
-    if (timer) clearTimeout(timer);
     if (r.ok) {
       MANIFEST = await r.json();
       listeners.forEach((f) => { try { f(); } catch (e) { /* ignore */ } });
     }
-  } catch (e) { /* art is optional */ }
+  } catch (e) { /* art is optional */ } finally { clearTimeout(timer); }
   return MANIFEST;
 }
 export function onManifest(f) { listeners.push(f); }

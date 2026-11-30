@@ -1,5 +1,6 @@
 node_modules/
 public/
+.deal-floor-build/
 .local-state/
 .wrangler/
 .env

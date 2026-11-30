@@ -1,5 +1,6 @@
 // THE DEAL FLOOR: student phone app (SPEC sections 2 and 5). Plain ES modules, no build step.
 // The server view is the truth: this file only draws it, sends messages, and keeps a few local UI choices.
+import { cases } from '../shared/cold-open.js';
 import { DRILL } from '../shared/data.js';
 import * as SHARED_DATA from '../shared/data.js';
 import { h, store, buzz, HAP, clock, fmtTime, serverNow } from './ui.js';
@@ -23,7 +24,13 @@ let lastSeq = { gen: -1, seq: -1 };
 let status = 'connecting';
 let statusSince = Date.now();
 let conn = null;
+let session = 0;
+let entryTimer = null;
+let joinAttempt = null;
+let coldAttempt = null;
+let acknowledgedColdChoice = null;
 let client = null;
+let phoneId = null;
 let baseKey = null;
 let sheetKey = null;
 let prevTicks = {};
@@ -31,7 +38,6 @@ let pointerDown = false;
 let renderFrame = null;
 let renderTimer = null;
 let demoStatus = null;
-let started = Date.now();
 
 const ui = {
   tab: null, code: '', codeError: '', lastRoom: null, noRoom: false, slow: false,
@@ -200,43 +206,100 @@ function release(still, clear) {
   setTimeout(() => { if (still()) { clear(); render(); } }, RELEASE_MS);
 }
 
+function clearTransient(keepHelp = false) {
+  cancelRender();
+  toastEl?.remove();
+  toastEl = null;
+  celebration?.remove();
+  celebration = null;
+  sentOffer = null;
+  joinAttempt = coldAttempt = null;
+  acknowledgedColdChoice = null;
+  Object.assign(ui, {
+    propose: null, pickSheet: null, checkSheet: null,
+    claiming: false, checking: false, voting: null, joining: null,
+    sending: null, sendTok: null, proposing: false, changeGroup: false,
+  });
+  ui.drill.edit = false;
+  prevTicks = {};
+  baseKey = sheetKey = null;
+  if (phoneHelp.open && !keepHelp) phoneHelp.close();
+}
+
+function closeConnection() {
+  session++;
+  const old = conn;
+  conn = null;
+  window.__conn = null;
+  old?.close();
+  clearTimeout(noRoomTimer);
+  clearTimeout(entryTimer);
+}
+
+function forgetClosedRoom() {
+  if (store.getJSON('df-room', null)?.code === room) {
+    store.del('df-room');
+    ui.lastRoom = null;
+  }
+}
+
+function resetRoom() {
+  closeConnection();
+  clearTransient();
+  view = window.__dfView = null;
+  lastSeq = { gen: -1, seq: -1 };
+  status = 'connecting';
+  statusSince = Date.now();
+  phoneId = null;
+  pointerDown = false;
+  logSeen = { gen: null, id: 0 };
+  inSeen = { gen: null, co: null, list: [] };
+  myVotes = [];
+  dealLive = false;
+  ui.tab = null;
+  ui.dealKnown = null;
+  ui.drill = { step: 'intro', picks: {}, edit: false, gen: null };
+}
+
 const act = {
   // entry
   key(l) {
     if (ui.code.length >= 4) return;
     buzz(HAP.tap);
     ui.code += l; ui.codeError = '';
-    if (ui.code.length === 4) { setTimeout(() => act.useRoom(ui.code), 180); }
+    if (ui.code.length === 4) entryTimer = setTimeout(() => act.useRoom(ui.code), 180);
     render();
   },
-  keyBack() { buzz(HAP.tap); ui.code = ui.code.slice(0, -1); ui.codeError = ''; render(); },
+  keyBack() { clearTimeout(entryTimer); buzz(HAP.tap); ui.code = ui.code.slice(0, -1); ui.codeError = ''; render(); },
   useRoom(code) {
     const c = normCode(code);
     if (c.length !== 4) return;
     if (demoName) { toast('Demo: would join room ' + c); return; }
     try { history.replaceState(null, '', '?r=' + c); } catch (e) { /* ignore */ }
-    room = c; ui.code = ''; ui.noRoom = false; ui.slow = false; ui.dealKnown = null;
+    room = c; ui.code = ''; ui.noRoom = false; ui.slow = false;
     boot();
   },
   changeRoom() {
-    if (conn) { try { conn.close(); } catch (e) { /* ignore */ } conn = null; }
-    room = ''; view = null; ui.noRoom = false; ui.slow = false; ui.code = ''; ui.dealKnown = null;
-    clearTimeout(noRoomTimer);
+    resetRoom();
+    forgetClosedRoom();
+    room = ''; ui.noRoom = false; ui.slow = false; ui.code = '';
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
-    store.del('df-room');
     render();
   },
   // "Check XXXX again" after a real not-found answer: open a fresh connection (the old one was told the room is gone).
-  retry() { ui.noRoom = false; ui.slow = false; started = Date.now(); boot(); },
+  retry() { ui.noRoom = false; ui.slow = false; boot(); },
   reload() { try { location.reload(); } catch (e) { /* ignore */ } },
   // setup
   async join(g) {
     buzz(HAP.pick);
     ui.joining = g; render();
-    const mine = g;
-    setTimeout(() => { if (ui.joining === mine) { ui.joining = null; render(); } }, 6000);
+    const mine = joinAttempt = {};
+    setTimeout(() => {
+      if (joinAttempt === mine) { ui.joining = null; render(); }
+    }, 6000);
     const r = await send({ t: 'join', grp: g });
-    if (!r.ok) { ui.joining = null; fail(r); render(); }
+    if (joinAttempt !== mine) return;
+    if (!r.ok) { joinAttempt = null; ui.joining = null; fail(r); render(); }
     // the new view may have come first (it does on long-poll) and drawn the picker again: redraw now
     else if (!demoName) { ui.changeGroup = false; schedule(); }
   },
@@ -285,10 +348,13 @@ const act = {
     const p = ui.propose;
     if (!p || !p.to || ui.proposing) return;
     buzz(HAP.pick);
-    ui.proposing = true;
+    const mine = {};
+    ui.proposing = mine;
+    release(() => ui.proposing === mine, () => { ui.proposing = false; });
     const sent = { to: p.to, gen: view && view.gen, logId: L.maxLogId(view), at: Date.now() };
-    let r;
-    try { r = await send({ t: 'propose', to: p.to, kind }); } finally { ui.proposing = false; }
+    const r = await send({ t: 'propose', to: p.to, kind });
+    if (ui.proposing !== mine) return;
+    ui.proposing = false;
     if (!r.ok) { fail(r); return; }
     ui.propose = null;
     // The toast waits for the view: a team vote, an offer sent at once (a phone alone in its group), or a deal made
@@ -305,6 +371,7 @@ const act = {
     const mine = ui.voting;
     setTimeout(() => { if (ui.voting === mine) { ui.voting = null; render(); } }, 5000);
     const r = await send({ t: 'vote', yes, ballot: id });
+    if (ui.voting !== mine) return;
     if (!r.ok) { ui.voting = null; myVotes = myVotes.filter((x) => x.id !== id); fail(r); render(); }
     else if (demoName) { ui.voting = null; render(); }
   },
@@ -333,7 +400,7 @@ const act = {
     saveDrill(); render();
   },
   async drillSend(final) {
-    if (view?.drill?.answer || !S.drillDone(ui) || ui.sending) return;
+    if (view?.drill?.stage === 'intro' || view?.drill?.answer || !S.drillDone(ui) || ui.sending) return;
     buzz(HAP.pick);
     const mine = {};
     ui.sending = final; ui.sendTok = mine; render();
@@ -349,6 +416,10 @@ const act = {
   },
   drillChange() {
     if (view?.drill?.answer) return;
+    // The server may publish the submitted pick before its acknowledgement arrives.
+    // Once editing resumes, that acknowledgement belongs to the previous submission.
+    ui.sendTok = null;
+    ui.sending = null;
     buzz(HAP.tap);
     const sp = view && view.drill && view.drill.picks;
     if (sp && !S.drillDone(ui)) ui.drill.picks = JSON.parse(JSON.stringify(sp));
@@ -371,37 +442,44 @@ function sentToast() {
 function onView(v) {
   if (!v || typeof v !== 'object') return;
   if (v.gen === lastSeq.gen && typeof v.seq === 'number' && v.seq < lastSeq.seq) return; // old
+  if (view?.screen === 'ended') return;
   const genChanged = view && v.gen !== view.gen;
+  const boundary = view && (genChanged || v.phase !== view.phase || v.screen === 'ended'
+    || v.coldOpen?.stage !== view.coldOpen?.stage || v.drill?.stage !== view.drill?.stage
+    || v.drill?.answer !== view.drill?.answer || v.me?.grp !== view.me?.grp
+    || v.team?.co !== view.team?.co);
+  if (boundary) {
+    const keepHelp = !genChanged && view.screen === 'drill' && v.screen === 'drill' && v.phase === view.phase;
+    clearTransient(keepHelp);
+  }
   lastSeq = { gen: v.gen, seq: v.seq };
   if (typeof v.now === 'number') clock.skew = v.now - Date.now();
   view = v;
   try { window.__dfView = v; } catch (e) { /* tests read it */ }
   if (v.screen === 'ended') {
-    if (phoneHelp.open) phoneHelp.close();
-    conn?.close();
-    conn = null;
-    if (store.getJSON('df-room', null)?.code === room) store.del('df-room');
-    ui.lastRoom = null;
+    closeConnection();
+    forgetClosedRoom();
     render();
     return;
   }
+  clearTimeout(noRoomTimer);
   if (!demoName) logToasts(v);
   sentToast();
   ui.noRoom = false;
   ui.slow = false;
-  if (ui.changeGroup && L.groupMoveDone(ui.joining, v)) ui.changeGroup = false;   // moved: close the picker
-  ui.joining = null;
+  if (L.groupMoveDone(ui.joining, v)) { joinAttempt = null; ui.joining = null; ui.changeGroup = false; }
   ui.voting = L.keepVoting(ui.voting, v);   // busy only for the ballot this phone just voted on
   if (genChanged || ui.drill.gen == null || ui.drill.gen !== v.gen) {
-    if (genChanged) { ui.propose = null; ui.pickSheet = null; ui.checkSheet = null; ui.changeGroup = false; }
     loadDrill(v.gen);
   }
   if (view.drill && view.drill.picks && !S.drillDone(ui) && view.drill.sent) ui.drill.picks = JSON.parse(JSON.stringify(view.drill.picks));
   if (v.screen !== 'floor' && v.screen !== 'vote') ui.propose = null;
   else if (v.floor && (v.floor.canPropose === false || v.floor.pendingOut) && !demoName) ui.propose = null; // team is voting or its offer is out: back to the floor
-  if (v.screen === 'group' || v.screen === 'pick' || v.screen === 'waitpick' || v.screen === 'team') { /* keep */ }
   if (v.phase !== 'join' && v.phase !== 'deal') ui.changeGroup = false;
   if (ui.pickSheet && v.screen !== 'pick' && v.screen !== 'waitpick') ui.pickSheet = null;
+  if (ui.checkSheet && (v.phase !== 'deal' || !v.intel || v.screen === 'vote' || v.screen === 'deal')) {
+    ui.checkSheet = null; ui.checking = false;
+  }
   const gone = L.pickSheetTaken(ui.pickSheet, v);
   if (gone && !ui.claiming) {
     ui.pickSheet = null;
@@ -411,7 +489,7 @@ function onView(v) {
   rememberDeal(v);
   roleToasts();
   if (!demoName && room) store.setJSON('df-room', { code: room, at: Date.now() });
-  schedule();
+  if (boundary) render(); else schedule();
 }
 
 function onStatus(s) {
@@ -420,7 +498,8 @@ function onStatus(s) {
   statusSince = Date.now();
   if (s !== 'up') dealLive = false;   // a break: the reveal may hide a deal made meanwhile
   render();
-  if (s !== 'up') setTimeout(() => { if (status !== 'up') render(); }, 1300);
+  const mine = session;
+  if (s !== 'up') setTimeout(() => { if (session === mine && status === s) render(); }, 1300);
 }
 
 // ---------- rendering ----------
@@ -433,12 +512,15 @@ function showIntel() {
   const to = L.intelScroll(top, sc.scrollTop, sc.clientHeight);
   if (to != null) sc.scrollTop = to;
 }
+function cancelRender() {
+  cancelAnimationFrame(renderFrame);
+  clearTimeout(renderTimer);
+  renderFrame = renderTimer = null;
+}
 function schedule() {
   if (renderFrame !== null || renderTimer !== null) return;
   const go = () => {
-    cancelAnimationFrame(renderFrame);
-    clearTimeout(renderTimer);
-    renderFrame = renderTimer = null;
+    cancelRender();
     if (pointerDown && Date.now() - lastPointer < 500) { renderTimer = setTimeout(go, 60); return; }
     render();
   };
@@ -455,7 +537,7 @@ addEventListener('pointerdown', (e) => { pointerDown = true; lastPointer = Date.
 // A fast double tap gives two clicks. The second one must not press whatever the new screen put under the finger.
 addEventListener('click', (e) => {
   // Directions and leaving an ended room do not make game moves and can be used immediately.
-  if (e.target?.closest('.help-link, #phoneHelp button, .ended-join')) return;
+  if (e.target?.closest('.help-link, #phoneHelp button, .ended-join, .room-exit')) return;
   const ev = { trusted: e.isTrusted, detail: e.detail, x: e.clientX, y: e.clientY, back: onBack(e) };
   if (L.tapBlocked(tapLock, ev, Date.now()) || L.pressTooSoon(pressArmed, ev, lastTap && lastTap.t)) {
     e.preventDefault(); e.stopImmediatePropagation();
@@ -470,6 +552,7 @@ function keyOf() {
   if (demoName && ['entry', 'entry-typing'].includes(demoName)) return 'entry';
   if (demoName === 'connecting' || demoName === 'not-found' || demoName === 'slow') return 'connecting';
   if (!v) return 'connecting';
+  if (v.screen === 'coldOpen' && v.coldOpen) return 'coldOpen:' + v.coldOpen.stage;
   if (ui.changeGroup && v.me && (v.phase === 'join' || v.phase === 'deal')) return 'group';
   switch (v.screen) {
     case 'group': return 'group';
@@ -480,6 +563,7 @@ function keyOf() {
     case 'eyes': return 'eyes';
     case 'result': return 'result:' + (v.result ? v.result.deal || v.result.kind : '');
     case 'drill':
+      if (v.drill?.stage === 'intro') return 'drill:hold';
       if (v.drill?.answer) return 'drill:feedback';
       return v.drill && v.drill.sent && !ui.drill.edit ? 'drill:sent' : 'drill:' + ui.drill.step;
     case 'wrap': return 'wrap';
@@ -488,8 +572,37 @@ function keyOf() {
   }
 }
 
+async function voteCold(round, choice) {
+  if (view?.coldOpen?.stage !== 'vote' + round || view.coldOpen.choice) return;
+  if (coldAttempt) {
+    coldAttempt.latest = choice;
+    return;
+  }
+  if (choice === acknowledgedColdChoice) return;
+  const mine = coldAttempt = { latest: choice };
+  for (;;) {
+    const sentChoice = mine.latest;
+    const result = await send({ t: 'coldOpenVote', round, choice: sentChoice });
+    if (coldAttempt !== mine) return;
+    if (result.ok) acknowledgedColdChoice = sentChoice;
+    if (mine.latest !== sentChoice && mine.latest !== acknowledgedColdChoice) continue;
+    coldAttempt = null;
+    if (!result.ok && mine.latest === sentChoice) fail(result);
+    return;
+  }
+}
+
 function build(key, ctx) {
   switch (key.split(':')[0]) {
+    case 'coldOpen': {
+      const {scenario, stage, choice} = view.coldOpen;
+      const c = cases[scenario];
+      const round = stage === 'vote1' ? 1 : stage === 'vote2' ? 2 : 0;
+      const cue = stage === 'hold' ? 'Stay here to choose your group when the game starts.' : stage === 'evidence' ? c.fact + ' Discuss what changes for your group.' : round ? 'Choose one or share your reason aloud.' : 'Voting closed. Discuss the results together.';
+      return {main: h('section',{class:'phone-case'},h('h1',{},'Fictional case: ' + c.title),h('p',{},cue),
+        round && choice ? h('p',{role:'status'},'Response recorded: ' + c.choices[choice]) : null,
+        round && !choice ? Object.entries(c.choices).map(([key,label])=>h('button',{type:'button',onclick:()=>voteCold(round, key)},label)) : null)};
+    }
     case 'entry': return S.entryScreen(ctx);
     case 'connecting': return S.connectingScreen(ctx);
     case 'group': return S.groupScreen(ctx);
@@ -511,7 +624,7 @@ function enterHaptics(key) {
   else if (key.startsWith('result') && view && view.result) {
     const r = view.result;
     if (r.kind === 'deal') buzz(r.blocked || r.outcome === 'failed' ? HAP.fail : (r.outcome === 'success' ? HAP.win : HAP.meh));
-  } else if (key === 'drill:sent') buzz(HAP.win);
+  } else if (key === 'drill:sent') buzz(HAP.tap);
 }
 
 let lastSig = '';
@@ -519,8 +632,40 @@ function bannerOn() {
   return demoStatus === 'reconnecting' || (!demoName && !!view && status !== 'up' && Date.now() - statusSince > 1200);
 }
 
+// Keep the single celebration outside the subtree rebuilt by transport and status updates.
+let celebration = null;
+let celebrated = '';
+function updateCelebration() {
+  const d = view?.drill;
+  const matched = view?.phase === 'drill' && view.screen === 'drill' && d?.sent && d.answer && d.final === d.answer;
+  const key = matched && phoneId && !demoName ? ['df-drill-match', room, view.gen, phoneId].join(':') : '';
+  if (!key || document.hidden || phoneHelp.open) {
+    if (!key) { celebration?.remove(); celebration = null; }
+    return;
+  }
+  if (celebrated === key || store.get(key)) return;
+  // The transport also retains the device in sessionStorage when localStorage is blocked.
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+  } catch { /* In-memory guard still covers this page. */ }
+  celebrated = key;
+  store.set(key, '1');
+  celebration?.remove();
+  const el = h('div', { class: 'drill-celebration', role: 'status' },
+    h('div', {}, h('span', { 'aria-hidden': 'true' }, '✓'),
+      h('strong', {}, 'You called it!'), h('p', {}, 'Your pick matched the announced deal.')));
+  celebration = el;
+  document.body.append(el);
+  setTimeout(() => { el.remove(); if (celebration === el) celebration = null; }, 2100);
+}
+document.addEventListener('visibilitychange', updateCelebration);
+phoneHelp.addEventListener('close', updateCelebration);
+
 function render() {
+  cancelRender();
   applyDemoUi();
+  updateCelebration();
   const key = keyOf();
   const fresh = key !== baseKey;
 
@@ -706,19 +851,19 @@ async function startDemo() {
 let noRoomTimer = null;
 function scheduleNoRoom() {
   clearTimeout(noRoomTimer);
-  const myRoom = room;
+  const mine = session;
   noRoomTimer = setTimeout(() => {
-    if (view || !room || room !== myRoom || demoName || ui.noRoom) return;
+    if (view || !room || session !== mine || demoName || ui.noRoom) return;
     ui.slow = L.joinState({ hasView: false, elapsed: L.SLOW_JOIN_MS }) === 'slow';
     render();
-    checkRoom(myRoom);
+    checkRoom(room, mine);
   }, L.SLOW_JOIN_MS);
 }
-function checkRoom(myRoom) {
+function checkRoom(myRoom, mine) {
   if (!client || typeof client.roomExists !== 'function') return;
   // strictRoomFetch: only the room's own 404 "No such room." counts as gone; a 500 or a proxy page is "could not tell".
   client.roomExists(myRoom, { fetch: L.strictRoomFetch(globalThis.fetch.bind(globalThis)) }).then((ok) => {
-    if (L.joinState({ hasView: !!view, exists: ok }) === 'notfound' && room === myRoom && !view) { ui.noRoom = true; render(); }
+    if (L.joinState({ hasView: !!view, exists: ok }) === 'notfound' && session === mine && !view) { ui.noRoom = true; render(); }
   }).catch(() => {});
 }
 
@@ -726,33 +871,37 @@ async function boot() {
   const saved = store.getJSON('df-room', null);
   if (!demoName && saved && saved.code && Date.now() - saved.at < 8 * 3600 * 1000) ui.lastRoom = saved.code;
   if (demoName) { await Promise.race([loadManifest(), new Promise((r) => setTimeout(r, 2500))]); await startDemo(); return; }
-  loadManifest().then(() => render());
+  loadManifest();
+  resetRoom();
+  const mine = session;
   if (!room) { render(); return; }
   render();
   scheduleNoRoom();
   try {
     client = await import(mockMode ? './localroom.js' : '../shared/client.js');
   } catch (e) {
-    ui.slow = true; render(); return;   // the page could not load its code: a network problem, not a wrong code
+    if (session === mine) { ui.slow = true; render(); }
+    return;   // the page could not load its code: a network problem, not a wrong code
   }
+  if (session !== mine) return;
   let dev;
   try { dev = client.getDeviceId(); } catch (e) { dev = 'p-' + Math.random().toString(36).slice(2, 10); }
-  if (conn) { try { conn.close(); } catch (e) { /* ignore */ } }
-  view = null; lastSeq = { gen: -1, seq: -1 }; baseKey = null; sheetKey = null;
-  const myRoom = room;
-  let connection;
-  const opts = { room, dev, onState: onView, onStatus, onGone: () => {
-    if (!connection || conn !== connection || room !== myRoom) return;
-    connection.close();
-    view = null;
-    window.__dfView = null;
-    ui.noRoom = true;
-    render();
-  } };
+  phoneId = dev;
+  const opts = {
+    room, dev,
+    onState: (v) => { if (session === mine) onView(v); },
+    onStatus: (s) => { if (session === mine) onStatus(s); },
+    onGone: () => {
+      if (session !== mine) return;
+      resetRoom();
+      ui.noRoom = true;
+      render();
+    },
+  };
   // a socket that hangs (school proxy) gives up after a few seconds, so the long-poll fallback starts sooner
   if (!mockMode) opts.WebSocket = typeof WebSocket === 'function' ? L.quickSocket(WebSocket) : null;
-  connection = conn = client.connect(opts);
-  checkRoom(myRoom);
+  conn = client.connect(opts);
+  checkRoom(room, mine);
   try { window.__conn = conn; } catch (e) { /* ignore */ }
 }
 
@@ -760,5 +909,5 @@ function applyBg() {
   const u = artUrl('bg.phone');
   if (u) document.documentElement.style.setProperty('--bg-img', 'url("' + u + '")');
 }
-onManifest(() => { applyBg(); schedule(); });
+onManifest(() => { applyBg(); lastSig = ''; schedule(); });
 boot();

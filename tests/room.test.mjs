@@ -71,6 +71,33 @@ const say = (room, ws, msg) => room.webSocketMessage(ws, JSON.stringify(msg));
 const admin = (room, msg) => room.apply({ t: 'admin', ...msg }, 'presenter', true, clock);
 const PICKS = { acquire: { pro: 0, con: 1 }, merge: { pro: 2, con: 3 }, ally: { pro: 1, con: 0 } };
 
+rtest('room: normal market entry, saved deadline, early finish, reopen and reset', async () => {
+  clock = T0;
+  const storage = makeStorage();
+  let room = await boot(storage, []);
+  await room.init('ABCD', 'hash');
+  await admin(room, { op: 'step', step: 1 });
+  await admin(room, { op: 'step', step: 2 });
+  await admin(room, { op: 'step', step: 3 });
+  assert.equal(room.state.dealEndsAt, T0 + 600000);
+
+  clock += 10000;
+  await admin(room, { op: 'addTime', seconds: -30 });
+  clock += 20000;
+  room = await boot(storage, []);
+  assert.equal(room.state.phase, 'deal');
+  assert.equal(room.state.dealEndsAt, T0 + 570000);
+  await admin(room, { op: 'step', step: 4 });
+  assert.equal(room.state.phase, 'reveal');
+  assert.equal(room.state.dealEndsAt, null);
+  await admin(room, { op: 'step', step: 3 });
+  assert.equal(room.state.dealEndsAt, clock + 600000);
+  await admin(room, { op: 'reset' });
+  assert.equal(room.state.dealEndsAt, null);
+  await admin(room, { op: 'step', step: 3 });
+  assert.equal(room.state.dealEndsAt, clock + 600000);
+});
+
 rtest('room: an evicted room keeps its real lastActive, so an alarm never wipes a room in use', async () => {
   clock = T0;
   const st = makeStorage();
@@ -147,6 +174,7 @@ rtest('room: a drill answer from an unknown device needs a live channel and a jo
   const room = await boot(st, sockets, { JOIN_BURST: '2', JOIN_PER_SEC: '0.01' });
   await room.init('ABCD', 'hash');
   await admin(room, { op: 'phase', phase: 'drill' });
+  await admin(room, { op: 'drillOpen' });
   const post = async (dev, msg) => (await room.postMsg(new Request('http://x/api/room/ABCD/msg', {
     method: 'POST', body: JSON.stringify({ dev, msg }),
   }))).json();
@@ -670,4 +698,122 @@ rtest('room r6: guest long-polls past the cap are parked; a change makes no view
   } finally {
     for (const c of ctls) c.abort();
   }
+});
+
+rtest('only the presenter can exit during an active cold-open poll', async () => {
+  const room = await boot(makeStorage(), []);
+  await room.init('ABCD', 'hash', 'beverage');
+  const guest = msg => room.apply(msg, 'phone1', false, clock);
+  assert.equal((await guest({t:'coldOpenVote', round:1, choice:'buy'})).ok, true);
+  assert.equal((await guest({t:'admin', op:'end'})).ok, false);
+  assert.equal((await admin(room, {op:'end'})).ok, true);
+  assert.equal(JSON.parse(room.guestView('phone1').j).screen, 'ended');
+  assert.equal(JSON.parse(room.guestView('latephone').j).screen, 'ended');
+});
+
+rtest('cold open personalizes guest votes across revive and releases the original room', async () => {
+  const storage = makeStorage();
+  let room = await boot(storage, []);
+  await room.init('ABCD', 'hash', 'food-truck');
+  const vote = { t: 'coldOpenVote', round: 1, choice: 'buy', cid: 'page', cn: 3 };
+  const send = msg => room.apply(msg, 'phone1', false, clock);
+  const stage = value => admin(room, { op: 'coldOpenStage', stage: value });
+  assert.equal((await send({ t: 'join', grp: 1 })).ok, false);
+  assert.equal((await send({ t: 'admin', op: 'coldOpenStage', stage: 'join' })).ok, false);
+  assert.equal((await stage('results2')).ok, false);
+  assert.equal((await send(vote)).ok, true);
+  await send({ ...vote, cn: 2, choice: 'team' });
+  room = await boot(storage, []);
+  assert.deepEqual(JSON.parse(room.guestView('phone1').j).coldOpen,
+    { stage: 'vote1', scenario: 'food-truck', choice: 'buy' });
+  const other = await (await room.fetch(pollReq('phone2'))).json();
+  assert.equal(other.view.screen, 'coldOpen');
+  assert.equal(other.view.coldOpen.choice, null);
+  const mine = await (await room.fetch(pollReq('phone1'))).json();
+  assert.equal(mine.view.coldOpen.choice, 'buy');
+  const presenter = new FakeWS({ dev: 'presenter', admin: true });
+  room.sendView(presenter, presenter.att, true);
+  assert.deepEqual(JSON.parse(presenter.out[0]).view.coldOpen, {
+    scenario: 'food-truck', stage: 'vote1', voteEndsAt: clock + 120000,
+    counts: [{ buy: 1, merge: 0, team: 0 }, { buy: 0, merge: 0, team: 0 }],
+  });
+  for (const next of ['results1', 'evidence', 'vote2', 'results2', 'comparison', 'hold']) {
+    assert.equal((await stage(next)).ok, true);
+    assert.equal((await stage(next)).ok, true);
+    assert.equal((await send({ ...vote, cn: 4 })).ok, false);
+  }
+  assert.equal((await stage('join')).ok, true);
+  assert.equal((await stage('vote1')).ok, false);
+  assert.equal(room.state.step, 0);
+  assert.equal((await send({ t: 'join', grp: 1 })).ok, true);
+});
+
+rtest('cold vote deadlines survive recovery and close without the presenter', async () => {
+  clock = T0;
+  const storage = makeStorage();
+  let room = await boot(storage, []);
+  await room.init('ABCD', 'hash', 'food-truck');
+  assert.equal(storage.alarm, clock + 120000);
+  const vote = round => room.apply({ t: 'coldOpenVote', round, choice: 'buy' }, 'phone1', false, clock);
+  assert.equal((await vote(1)).ok, true);
+  const legacy = JSON.parse(await storage.get('state'));
+  delete legacy.coldOpen.voteEndsAt;
+  await storage.put('state', JSON.stringify(legacy));
+  clock += 1000;
+  room = await boot(storage, []);
+  const deadline = clock + 120000;
+  assert.equal(storage.alarm, deadline);
+  clock = deadline - 1;
+  room = await boot(storage, []);
+  assert.equal(room.state.coldOpen.voteEndsAt, deadline);
+  clock++;
+  assert.equal((await vote(1)).ok, false);
+  assert.equal(room.state.coldOpen.stage, 'results1');
+  await admin(room, { op: 'coldOpenStage', stage: 'evidence' });
+  await admin(room, { op: 'coldOpenStage', stage: 'vote2' });
+  assert.equal(storage.alarm, clock + 90000);
+  assert.equal((await vote(2)).ok, true);
+  clock += 90000;
+  await room.alarm();
+  room = await boot(storage, []);
+  assert.equal(room.state.coldOpen.stage, 'results2');
+  assert.equal((await vote(2)).ok, false);
+  assert.deepEqual(room.state.coldOpen.votes.phone1, { 1: 'buy', 2: 'buy' });
+});
+
+rtest('host adjusts only the active cold vote deadline and results lock both rounds', async () => {
+  clock = T0;
+  const storage = makeStorage();
+  let room = await boot(storage, []);
+  await room.init('ABCD', 'hash', 'food-truck');
+  const adjust = (round, seconds, extra = {}) => admin(room, { op: 'coldVoteTime', round, seconds, ...extra });
+  const vote = round => room.apply({ t: 'coldOpenVote', round, choice: 'buy' }, 'phone1', false, clock);
+  assert.equal((await room.apply({ t: 'admin', op: 'coldVoteTime', round: 1, seconds: 30 }, 'phone1', false, clock)).ok, false);
+  for (const args of [[2, 30], ['1', 30], [1, '30'], [1, 0]]) assert.equal((await adjust(...args)).ok, false);
+  assert.equal((await vote(1)).ok, true);
+  clock += 5000;
+  assert.equal((await adjust(1, 30, { id: 'extend' })).ok, true);
+  room = await boot(storage, []);
+  await adjust(1, 30, { id: 'extend' });
+  assert.equal(storage.alarm, T0 + 150000);
+  assert.equal((await adjust(1, -30)).ok, true);
+  assert.equal(storage.alarm, T0 + 120000);
+  clock = storage.alarm - 30000;
+  assert.equal((await adjust(1, -30)).ok, true);
+  assert.equal(room.state.coldOpen.stage, 'results1');
+  assert.equal((await vote(1)).ok, false);
+  for (const stage of ['evidence', 'vote2']) await admin(room, { op: 'coldOpenStage', stage });
+  await adjust(1, 30, { id: 'extend' });
+  assert.equal((await adjust(1, -30)).ok, false);
+  assert.equal(storage.alarm, clock + 90000);
+  assert.equal((await vote(2)).ok, true);
+  assert.equal((await adjust(2, -30)).ok, true);
+  assert.equal(storage.alarm, clock + 60000);
+  clock = storage.alarm;
+  assert.equal((await adjust(2, 30)).ok, false);
+  clock++;
+  assert.equal((await adjust(2, -30)).ok, false);
+  assert.equal(room.state.coldOpen.stage, 'results2');
+  assert.equal((await vote(2)).ok, false);
+  assert.deepEqual(room.state.coldOpen.votes.phone1, { 1: 'buy', 2: 'buy' });
 });

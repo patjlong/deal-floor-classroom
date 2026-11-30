@@ -1,22 +1,26 @@
 // The nine projector steps. Each screen = { mount(), update(), onEvent(ev), tick() }. Content comes only from shared/data.js
 // (company facts) and the engine's presenterView (game state). Nothing is invented here.
 import {
-  S, $, $$, esc, gsap, safe, COMPANIES, TAGS, TERMS, KINDS, SOLO_FACTS, MIRRORS, DRILL, ROLES, CONFIG, SOURCES_NOTE, byId, nameOf,
+  S, $, $$, esc, gsap, safe, sceneLater, COMPANIES, TAGS, TERMS, KINDS, SOLO_FACTS, MIRRORS, DRILL, ROLES, CONFIG, SOURCES_NOTE, byId, nameOf,
   kindShort, kindLabel, kindColor, kindGroup, KCOL, fmtSigned, fmtTime, timeLeftMs, joinUrl, shortUrl, revealOrder, ROLE_ORDER,
-  AVATARS, AV_HUE, groupLabel, seekT, clamp, hostHtml, E, DATA,
+  AVATARS, AV_HUE, groupLabel, rankingRows, teamCompany, seekT, clamp, hostHtml, E, DATA,
 } from './common.js';
-import { coArt, logoArt, kindArt, roleArt, riskArt, mirrorArt, drillArt, stampArt, markArt, KIND_EMOJI, sweepImages, spinCan } from './art.js';
+import { coArt, logoArt, kindArt, roleArt, riskArt, mirrorArt, stampArt, markArt, KIND_EMOJI, sweepImages, spinCan } from './art.js';
 import { sound } from './sound.js';
 import * as FX from './fx.js';
-import { dealBlocked, kindSub, fitSize, wrapNums, revealReady, revealMath, priceCard, factChunks, knownText, dodgedText, dodgeAlts } from './logic.js';
+import { dealBlocked, kindSub, fitSize, wrapNums, revealReady, revealMath, priceCard, knownText, dodgedText, dodgeAlts } from './logic.js';
 
 const screen = () => $('#screen');
 let tl = null;
 let prevSig = {};
 
 /* ---------------- animation helpers ---------------- */
+export function stopTl() {
+  tl?.kill();
+  tl = null;
+}
 export function newTl() {
-  if (tl) tl.kill();
+  stopTl();
   const g = gsap();
   tl = g ? g.timeline() : null;
   return tl;
@@ -37,7 +41,7 @@ function seekIfNeeded(t) {
 }
 function rv(t, sel, at, o = {}) {
   if (!t) return;
-  const els = typeof sel === 'string' ? $$(sel) : sel;
+  const els = typeof sel === 'string' ? $$(sel, screen()) : sel;
   if (!els.length) return;
   t.fromTo(els, { opacity: 0, y: o.y == null ? 40 : o.y, x: o.x || 0, scale: o.scale == null ? 1 : o.scale }, {
     opacity: 1, y: 0, x: 0, scale: 1, duration: o.d || 0.7, ease: o.ease || 'power3.out', stagger: o.s == null ? 0.12 : o.s,
@@ -46,7 +50,8 @@ function rv(t, sel, at, o = {}) {
 function sfxAt(t, at, name) { if (t) t.call(() => sound.sfx(name), null, at); }
 function countTo(el, val, t, at, dur, fmt = fmtSigned) {
   if (!el) return;
-  if (!t) { el.textContent = fmt(val); return; }
+  // A Back revisit seeks silently, so its counter callbacks will never run.
+  if (!t || (S.mountDone && seekT == null)) { el.textContent = fmt(val); return; }
   const o = { v: 0 };
   el.textContent = fmt(0);
   t.to(o, { v: val, duration: dur, ease: 'power2.out', onUpdate: () => { el.textContent = fmt(Math.round(o.v)); }, onComplete: () => { el.textContent = fmt(val); } }, at);
@@ -141,7 +146,7 @@ function s0Update(first) {
   const v = V();
   const n = v.counts || {};
   const cnt = $('#s0cnt');
-  if (cnt) cnt.innerHTML = `<b>${n.players || 0}</b> ${n.players === 1 ? 'player' : 'players'}`;
+  setHtml(cnt, `<b>${n.players || 0}</b> ${n.players === 1 ? 'player' : 'players'}`);
   const pb = $('#practiceBtn');
   if (pb) {
     const on = !!(v.bots && v.bots.on);
@@ -202,56 +207,9 @@ function s0Event(ev) {
   }
 }
 
-/* ================= STEP 1: hook ================= */
-function s1Mount() {
-  screen().innerHTML = `<div class="s1">
-    ${brand()}${joinChip('top')}
-    <h1 class="rv">Even the prep video blurred it.</h1>
-    <div class="duo rv"><div class="dlogo">${logoArt('dell')}</div><span class="plus">+</span><div class="dlogo">${logoArt('emc')}</div></div>
-    <div class="vid rv">The video calls it <em>a merger.</em></div>
-    <div class="vid rv">Then it says Dell <strong>BOUGHT</strong> EMC.</div>
-    <h2 class="rv">Today, you decide.</h2>
-    <div class="hands rv"><span class="hq">Hands up: what share of big deals fail?</span><span class="ha" id="hans">Benchmark: <b>${benchPct()}%</b> fail.</span></div></div>`;
-  hook.shown = false;
-  const t = newTl();
-  rv(t, 'h1', 0, { d: 0.9 });
-  rv(t, '.duo', 0.9, { scale: 0.7, y: 20, ease: 'back.out(1.6)', d: 0.8 });
-  rv(t, '.vid', 2.0, { s: 1.5, y: 24 });
-  if (t) { t.fromTo('.vid strong', { scale: 1 }, { keyframes: { scale: [1, 1.5, 1] }, duration: 0.5 }, 3.6); sfxAt(t, 3.6, 'stamp'); }
-  rv(t, 'h2', 5.2, { scale: 0.8, ease: 'back.out(1.6)' });
-  sfxAt(t, 5.2, 'whoosh');
-  rv(t, '.hands', 6.6, { y: 30 });
-  seekIfNeeded(t);
-  fitJoin();
-  // reached by ← (already seen): the answer is shown
-  if (S.mountDone) showHook(false);
-}
-// The hook's question gets its answer on a second beat: → swaps the hands-up line for the benchmark (CONFIG, the
-// same number as the ranking and the wrap).
-const hook = { shown: false };
-const benchPct = (sum) => wrapNums(sum || (S.view && S.view.summary), CONFIG.benchmarkFail).bench;
-function showHook(anim) {
-  const box = $('.s1 .hands');
-  if (!box) return;
-  hook.shown = true;
-  box.classList.add('answered');
-  const g = gsap();
-  if (anim && g) {
-    g.fromTo('#hans', { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.45, ease: 'back.out(2)' });
-    sound.sfx('stamp');
-  }
-}
-function hookBeat() {
-  if (hook.shown || !$('#hans')) return false;
-  finishTl();
-  showHook(true);
-  return true;
-}
-const hookLabel = () => (!hook.shown && $('#hans') ? 'Answer' : '');
-
 /* ================= STEP 2: rules ================= */
 function s2Mount() {
-  const mins = Math.round((CONFIG.dealSeconds || 300) / 60);
+  const mins = Math.round(CONFIG.dealSeconds / 60);
   const ally = ['contract', 'stake', 'jv'].map((k) => `<div class="sub"><b>${esc(KINDS[k].label.replace('TEAM UP: ', ''))}</b><span>${esc(KINDS[k].line)}</span></div>`).join('');
   // the exam's word for a kind (the drill's column labels in data.js), when it differs from the game's word
   const exam = (k, game) => { const o = DRILL.options && DRILL.options[KINDS[k].group]; return o && o.label && o.label !== game ? ` <i class="exw">= ${esc(o.label)}</i>` : ''; };
@@ -261,13 +219,13 @@ function s2Mount() {
     ${brand()}${joinChip('top')}
     <div class="s2cols">
       <div class="kinds">
-        <h2 class="rv">3 ways to make a deal</h2>
+        <h2 class="rv">${S.step === 1 ? 'Choose a deal structure' : 'Compare your options'}</h2>
         <div class="kcard rv" style="--kc:${KCOL.acquire}"><span class="ki">${kindArt('buy')}</span><div><b>BUY${exam('buy', 'BUY')}</b><span>${esc(KINDS.buy.line)}</span></div></div>
         <div class="kcard rv" style="--kc:${KCOL.merge}"><span class="ki">${kindArt('merge')}</span><div><b>MERGE${exam('merge', 'MERGE')}</b><span>${esc(KINDS.merge.line)}</span></div></div>
         <div class="kcard ally rv" style="--kc:${KCOL.ally}"><div class="allyhead"><b>TEAM UP${exam('contract', 'TEAM UP')}</b></div><div class="subs">${ally}</div></div>
       </div>
       <div class="roles">
-        <h2 class="rv">Your team, 5 jobs</h2>
+        <h2 class="rv">${S.step === 1 ? 'Your team, 5 jobs' : 'Phone: Show My Intel'}</h2>
         ${roles}
       </div>
     </div>
@@ -280,7 +238,8 @@ function s2Mount() {
   seekIfNeeded(t);
   fitJoin();
   fitRoles();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitRoles).catch(() => {});
+  const mounted = screen().firstElementChild;
+  document.fonts?.ready.then(() => { if (mounted.isConnected) fitRoles(); });
 }
 // each video step stays on one line ("seek legal and financial advice" is the longest)
 function fitRoles() {
@@ -312,7 +271,7 @@ function s3Mount() {
   screen().innerHTML = `<div class="s3">
     <div class="hdr3">
       ${joinChip('s3j')}
-      <div class="timerbox"><div class="timer" id="timer">5:00</div><div class="tlabel" id="tlabel">Make your deals</div><div class="tbar"><i id="tbar"></i></div></div>
+      <div class="timerbox"><div class="timer" id="timer">${fmtTime(timeLeftMs())}</div><div class="tlabel" id="tlabel">Make your deals</div><div class="tbar"><i id="tbar"></i></div></div>
       <div class="stats" id="stats"></div>
     </div>
     <svg id="lines" width="1280" height="720" viewBox="0 0 1280 720"></svg>
@@ -371,7 +330,7 @@ function s3Update(first) {
   drawLines(v, dealByCo);
   drawTicker(v, first);
   const st = $('#stats');
-  if (st) st.innerHTML = `<div><b>${(v.counts && v.counts.deals) || 0}</b><span>deals</span></div><div><b>${(v.counts && v.counts.teams) || 0}</b><span>groups</span></div>`;
+  setHtml(st, `<div><b>${(v.counts && v.counts.deals) || 0}</b><span>deals</span></div><div><b>${(v.counts && v.counts.teams) || 0}</b><span>groups</span></div>`);
   sweepImages(screen());
   s3Tick();
 }
@@ -447,9 +406,10 @@ export function s3Tick() {
   if (!el) return;
   const ms = timeLeftMs();
   const t = (S.view && S.view.timer) || {};
-  const total = (t.seconds || CONFIG.dealSeconds || 300) * 1000;
+  const total = (t.seconds || CONFIG.dealSeconds) * 1000;
   const live = S.view && S.view.phase === 'deal';
-  el.textContent = fmtTime(ms);
+  const time = fmtTime(ms);
+  if (el.textContent !== time) el.textContent = time;
   const low = live && !t.paused && ms <= 30000;
   el.classList.toggle('low', !!low);
   el.classList.toggle('paused', !!t.paused);
@@ -460,7 +420,8 @@ export function s3Tick() {
   const practice = !!(S.view && S.view.bots && S.view.bots.on) && S.demo === null;
   const done = live && !t.paused && revealReady(S.view, ms, practice);
   const l = $('#tlabel');
-  if (l) l.textContent = t.paused ? 'PAUSED' : !live ? (S.view && S.view.phase === 'join' ? 'Window opens soon' : 'Time is up') : done ? 'Every group has a deal' : low ? 'Last 30 seconds!' : 'Make your deals';
+  const label = t.paused ? 'PAUSED' : !live ? (S.view && S.view.phase === 'join' ? 'Window opens soon' : 'Time is up') : done ? 'Every group has a deal' : low ? 'Last 30 seconds!' : 'Make your deals';
+  if (l && l.textContent !== label) l.textContent = label;
   if (l) l.classList.toggle('done', !!done);
   const bar = $('#tbar');
   if (bar) { bar.style.width = clamp((ms / total) * 100, 0, 100) + '%'; bar.classList.toggle('low', !!low); }
@@ -480,7 +441,7 @@ function tileFlash(co, cls, ms) {
   el.classList.remove(cls);
   void el.offsetWidth;
   el.classList.add(cls);
-  setTimeout(() => el.classList.remove(cls), ms);
+  sceneLater(() => el.classList.remove(cls), ms);
 }
 function spinTile(co) { const el = $(`.ft[data-co="${co}"] .ft-art`); if (el) spinCan(el, co); }
 function s3Event(ev) {
@@ -686,8 +647,31 @@ function s4Rank(order) {
   if (S.actions && S.actions.reveal) order.forEach((d) => { if (!d.revealed) S.actions.reveal(d.id); });
   // tells a second presenter page that this one is on the ranking now
   if (S.actions && S.actions.rankShown && !S.revealFollow) S.actions.rankShown();
+  drawRanking(order);
+}
+function drawRanking(order) {
+  if (rankingRows().length) {
+    if (tl) tl.kill();
+    tl = null;
+    screen().innerHTML = `<div class="s4r team-rank">
+      ${brand()}
+      <h2 id="teamRankTitle">Team ranking</h2>
+      <div class="team-gauge"></div>
+      <p class="team-rank-note">Early closes: 1st +3 · 2nd +2 · 3rd +1. A try starts with a proposal.</p>
+      <p class="team-activity-note" hidden>Older activity may be missing. Counts show recorded activity.</p>
+      <div class="team-rank-scroll" id="teamRankScroll" role="region" aria-labelledby="teamRankTitle" tabindex="0">
+        <table aria-labelledby="teamRankTitle">
+          <colgroup><col class="trl-rank"><col class="trl-team"><col class="trl-deal"><col class="trl-score"><col class="trl-speed"><col class="trl-score"><col class="trl-score"><col class="trl-activity" span="3"><col></colgroup>
+          <thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Deal result</th><th scope="col">Base</th><th scope="col">Early close</th><th scope="col">Floor<br>points</th><th scope="col">Total</th><th scope="col">Proposals<br>started</th><th scope="col">Offers<br>sent</th><th scope="col">Deals<br>closed</th><th scope="col">Discussion cue</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>`;
+    updateTeamRanking();
+    return;
+  }
   const sc = order.slice().sort((a, b) => (b.score.value - a.score.value));
-  const sum = v.summary || {};
+  const sum = V().summary || {};
   const fr = sum.total ? Math.round((sum.failureRate || 0) * 100) : null;
   const bench = Math.round(((sum.benchmark != null ? sum.benchmark : CONFIG.benchmarkFail) || 0.7) * 100);
   const dense = sc.length > 8;
@@ -724,108 +708,194 @@ function s4Rank(order) {
   rv(t, '.snote', after + 1.9, { y: 10 });
   seekIfNeeded(t);
 }
+const speedPlaces = { 1: '1st', 2: '2nd', 3: '3rd' };
+const points = (value) => value ? fmtSigned(value) : '0';
+const shownCount = (value) => Number.isInteger(value) ? value : 'N/A';
+
+function updateTeamRanking() {
+  const ranking = V().teamRanking;
+  const { fr, bench } = wrapNums(V().summary, CONFIG.benchmarkFail);
+  setHtml($('.team-gauge'), fr == null ? '<strong>No deals made</strong>' :
+    `<strong>${fr}% of deals failed</strong><div class="gbar" aria-hidden="true"><i style="width:${fr}%"></i><u style="left:${bench}%"></u></div><span>Benchmark: ${bench}%</span>`);
+  $('.team-activity-note').hidden = ranking.activityComplete !== false;
+  const blocked = new Set(revealOrder().filter(d => d.score.blocked).map(d => d.id));
+  setHtml($('.team-rank tbody'), ranking.rows.map((row, i) => {
+    const company = teamCompany(row);
+    const out = blocked.has(row.dealId) ? 'blocked' : row.outcome;
+    const outcome = Object.hasOwn(OUT_TXT, out) ? OUT_TXT[out] : '';
+    const kind = row.kind ? kindSub(KINDS, row.kind) || kindShort(row.kind) : '';
+    const badge = row.speed > 0 && speedPlaces[row.closePlace];
+    const closeTime = Number.isFinite(row.closeMs) ? fmtTime(Math.floor(row.closeMs / 1000) * 1000) : '';
+    const cue = row.proposals >= 2 && row.closed === 0 ? '2+ tries, no close' :
+      row.proposals >= 2 && row.closed === 1 ? '2+ tries, one close' : '';
+    return `<tr>
+      <td class="team-rank-place">${i + 1}</td>
+      <th scope="row"><span class="team-group">Group ${esc(row.grp)}</span>${company ? ' ' + esc(company) : ''}</th>
+      <td class="team-deal">${row.dealId ? `${esc(kind)} ${outcome ? `<strong class="${out}">${outcome}</strong>` : ''}` : 'No deal'}</td>
+      <td>${points(row.base)}</td>
+      <td class="team-speed">${badge ? `<b class="speed-badge">${badge}</b> ` : ''}${points(row.speed)}${closeTime ? `<small>${closeTime}</small>` : ''}</td>
+      <td>${points(row.manual)}</td>
+      <td class="team-total">${points(row.total)}</td>
+      <td>${shownCount(row.proposals)}</td><td>${shownCount(row.offers)}</td><td>${shownCount(row.closed)}</td>
+      <td class="team-cue">${cue}</td>
+    </tr>`;
+  }).join(''));
+}
 const stageScale = () => { const st = $('#stage'); return st ? st.getBoundingClientRect().width / 1280 || 1 : 1; };
-function s4Update() { /* the reveal is driven by its timeline; nothing live to patch */ }
+function s4Update() {
+  if (!$('.s4r')) return; // the deal card is driven by its timeline
+  const teamRank = !!$('.team-rank');
+  if (teamRank !== !!rankingRows().length) drawRanking(revealOrder());
+  else if (teamRank) updateTeamRanking();
+}
 
 /* ================= STEPS 5-6: mirrors ================= */
-// The mirror's terms answer its question, so they wait: → shows them after the room has answered (a second beat).
-const answer = { has: false, shown: false };
-function showAnswer(anim = true) {
-  const el = $('.mterms');
-  if (!el) return;
-  answer.shown = true;
-  el.classList.add('on');
-  const lead = $('.lead', el);
-  if (lead) lead.textContent = 'Answer:';
-  // the answers move to the front of the first row, right after "Answer:" (before the beat, the order gives nothing away)
-  const box = $('.mchips', el);
-  if (box) $$('.chip.ans', box).reverse().forEach((c) => box.prepend(c));
-  const g = gsap();
-  if (anim && g) {
-    g.fromTo($$('.chip.ans', el), { scale: 0.7 }, { scale: 1, duration: 0.5, ease: 'back.out(2.4)', stagger: 0.15 });
-    sound.sfx('flip');
+// Each case has two presenter-controlled beats: discussion, then outcome.
+const caseFiles = [
+  {
+    title: 'Crocs + HEYDUDE', image: 'crocs-case.webp', key: 'mirror.crocs',
+    setup: ['How could Crocs grow HEYDUDE?', 'Crocs announced a $2.5B price for HEYDUDE in December 2021. The deal closed in February 2022.', 'Crocs saw a market beyond clogs. Its global marketing and distribution could bring HEYDUDE slip-ons to more shoppers. Buying for both brands could lower costs.'],
+    ask: 'What growth would justify paying $2.5B?',
+    result: ['FY2025 report card', 'HEYDUDE sales fell 13.3% from the prior year to $715M.', 'Crocs reduced the value it carried on its books by $737M. That noncash charge included $430M for the HEYDUDE trademark and $307M for goodwill.'],
+    transition: 'Which growth assumption would you test first? How?',
+    source: 'Crocs acquisition announcement, Dec 2021',
+    resultSource: 'Crocs FY2025 Form 10-K'
+  },
+  {
+    title: 'Netflix bids for Warner Bros.', image: 'netflix-case.webp', key: 'mirror.netflix',
+    setup: ['Two bidders, different businesses', 'Netflix agreed in December 2025 to buy WBD studios and streaming business, including HBO Max, after the planned separation of cable-heavy Discovery Global.', 'Paramount Skydance offered $31 a share for all of WBD.'],
+    ask: 'Set a ceiling for the Netflix bid. Raise or walk away?',
+    result: ['Netflix walks away', 'On February 26, 2026, Netflix declined to raise its offer. It said the price needed to match Paramount made the deal financially unattractive.', 'WBD signed with Paramount Skydance on February 27. Skydance closed the acquisition on October 6.'],
+    transition: 'Now compare three ways to join forces and make your own pick.',
+    source: 'Netflix statement, Feb 26, 2026 / WBD Form 8-K, Oct 6, 2026'
+  }
+];
+let activeCase = 0;
+let caseRevealed = false;
+// A reload resumes the current discussion in this tab. A step change clears the bookmark.
+const mirrorId = () => [S.room, S.view?.gen, S.step].join('/');
+function mirrorSave(revealed, rewound = false) {
+  history.replaceState({ ...history.state, caseBeat: { id: mirrorId(), revealed, rewound } }, '');
+}
+function mirrorLeave() {
+  if (history.state?.caseBeat) {
+    const state = { ...history.state };
+    delete state.caseBeat;
+    history.replaceState(state, '');
   }
 }
-function mirrorBeat() {
-  if (!answer.has || answer.shown || !$('.mterms')) return false;
+function paintCase(revealed) {
+  const c = caseFiles[activeCase];
+  const [heading, ...lines] = revealed ? c.result : c.setup;
+  $('.mtag').textContent = c.title;
+  $('.s5 h2').textContent = heading;
+  $('.mlines').innerHTML = lines.map(line => `<li>${esc(line)}</li>`).join('');
+  $('.case-file small').textContent = (revealed && c.resultSource) || c.source;
+  $('.mask').textContent = revealed ? c.transition : c.ask;
+  $('.s5').classList.toggle('reported', revealed);
+  caseRevealed = revealed;
+}
+function mirrorEntrance(settled) {
+  const t = newTl();
+  if (settled || !t || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (activeCase === 0) {
+    rv(t, '.shoe-case .mtag, .shoe-case h2', 0, { y: 8 });
+    rv(t, '.shoe-case li:first-child', 0.7, { y: 12 });
+    rv(t, '.shoe-case li:nth-child(2), .shoe-case small', 3.3, { y: 12 });
+    rv(t, '.shoe-case .mask', 5.8, { y: 8 });
+  } else {
+    rv(t, '.mtext', 0, { y: 16 });
+    rv(t, '.mask', 0.5);
+  }
+  seekIfNeeded(t);
+}
+function mirrorBeat(following = false) {
+  if (caseRevealed) return false;
+  // A delayed forward echo must respect a presenter who deliberately reopened the question.
+  const saved = history.state?.caseBeat;
+  if (following && saved?.id === mirrorId() && saved.rewound) return false;
   finishTl();
-  showAnswer();
+  paintCase(true);
+  mirrorSave(true);
+  if (activeCase === 0) mirrorEntrance(false);
+  sound.sfx('flip');
   return true;
 }
-const mirrorLabel = () => (answer.has && !answer.shown ? 'Show answer' : '');
+function mirrorPrevious() {
+  if (!caseRevealed || activeCase !== S.step - 5 || !$('.case-file.reported')) return false;
+  finishTl();
+  paintCase(false);
+  mirrorSave(false, true);
+  return true;
+}
+const mirrorLabel = () => caseRevealed ? '' : activeCase === 0 ? 'Show report card' : 'Reveal the Netflix decision';
 function mirrorMount(i) {
-  const m = MIRRORS[i] || { title: '', lines: [], terms: [], ask: '' };
-  const logos = i === 0 ? ['crocs', 'heydude'] : ['netflix', 'paramount', 'warner-bros-discovery'];
-  const key = i === 0 ? 'mirror.crocs' : 'mirror.netflix';
-  answer.has = (m.terms || []).length > 0;
-  answer.shown = false;
-  // the M&A video's failure reasons (data.js TERMS) as dim chips; the answer beat lights the right ones. Crocs bought
-  // HEYDUDE, so the alliance video's 'Learning race' is left out. The label sits in its own column, the chips centred.
-  const MA_TERMS = Object.keys(TERMS).filter((k) => k !== 'learning' || m.terms.includes(k));
-  const terms = answer.has ? `<div class="mterms rv"><span class="lead">Reasons:</span><div class="mchips">${MA_TERMS.map((k) => `<span class="chip${m.terms.includes(k) ? ' ans' : ''}">${esc(TERMS[k])}</span>`).join('')}</div></div>` : '';
-  screen().innerHTML = `<div class="s5">
-    <div class="mtext">
-      <div class="mtag rv">REAL LIFE. LOOK AT THIS.</div>
-      <div class="mlogos rv">${logos.map((l) => logoArt(l)).join('<span class="mplus">+</span>')}</div>
-      <h2 class="rv">${esc(m.title)}</h2>
-      <ul class="mlines">${(m.lines || []).map((l) => `<li class="rv">${esc(l)}</li>`).join('')}</ul>
-    </div>
-    <div class="mpic rv">${mirrorArt(key)}</div>
-    ${terms}
-    <div class="mask rv"><span>HANDS UP.</span> ${esc(m.ask)}</div></div>`;
-  const t = newTl();
-  rv(t, '.mtag', 0, { y: 10, d: 0.5 });
-  rv(t, '.mlogos', 0.2, { y: 20 });
-  rv(t, 'h2', 0.45);
-  rv(t, '.mpic', 0.6, { x: 80, y: 0, scale: 0.9, d: 0.9 });
-  rv(t, '.mlines li', 1.4, { s: 1.0, y: 24 });
-  const at = 1.4 + (m.lines || []).length * 1.0 + 0.2;
-  rv(t, '.mterms', at, { y: 16, d: 0.5 });
-  rv(t, '.mask', at + 0.4, { scale: 0.85, ease: 'back.out(1.6)' });
-  sfxAt(t, at + 0.4, 'stamp');
-  seekIfNeeded(t);
-  // reached by ← (already seen), or a still for screenshots (?t=, add &answer=0 for the question): the answer is shown
-  if (answer.has && (S.mountDone || (seekT != null && !/[?&]answer=0/.test(location.search)))) showAnswer(false);
+  activeCase = i;
+  const c = caseFiles[i];
+  screen().innerHTML = `<section class="s5 case-file${i === 0 ? ' shoe-case' : ''}"><div class="mpic">${mirrorArt(c.key)}<img src="./${c.image}" alt="${i === 0 ? 'A green Crocs clog above a canvas HEYDUDE slip-on' : ''}" hidden></div>
+    <div class="mtext"><div class="mtag"></div><h2></h2><ul class="mlines"></ul><small></small></div>
+    <div class="mask"></div></section>`;
+  const img = $('.mpic > img');
+  img.onload = () => { img.hidden = false; };
+  if (img.complete && img.naturalWidth) img.hidden = false;
+  const saved = history.state?.caseBeat;
+  const restored = saved?.id === mirrorId() ? saved.revealed : undefined;
+  paintCase(S.mountDone || (restored ?? (seekT != null && !/[?&]answer=0/.test(location.search))));
+  if (S.mountDone || restored === undefined) mirrorSave(caseRevealed);
+  mirrorEntrance(S.mountDone || restored !== undefined);
 }
 
 /* ================= STEP 7: drill board ================= */
+function drillStage() {
+  const d = S.view?.drill;
+  if (d?.revealed) return 'released';
+  if (S.demo === null && S.view?.phase !== 'drill') return 'intro';
+  return d?.stage || 'open';
+}
 function s7Mount() {
+  newTl();
+  drill.debrief = false;
+  const stage = drillStage();
+  if (stage === 'intro') {
+    screen().innerHTML = `<section class="s7 grocery-story" data-stage="intro">
+      <div class="grocery-copy"><p class="grocery-kicker">DoorDash + Instacart</p>
+      <h1>Who fills the grocery cart?</h1>
+      <h2>DoorDash brings the delivery network</h2>
+      <p>Its app connects customers to local stores. Dashers deliver orders across a platform spanning more than 40 countries.</p>
+      <h2>Instacart brings the grocery aisle online</h2>
+      <p>The grocer makes the sale. Shoppers pick items and find substitutes. Instacart powers online ordering for nearly 100,000 stores.</p>
+      <p class="grocery-question">How much control does DoorDash need: acquire, merge, or ally?</p></div>
+      <div class="grocery-photo" aria-hidden="true"></div></section>`;
+    return;
+  }
+  if (stage === 'released') {
+    screen().innerHTML = `<section class="s7 grocery-release" data-stage="released">
+      <div class="grocery-verdict"><p class="grocery-kicker">DoorDash + Instacart · Announced choice</p>
+      <h1 id="dtask" class="answer">Acquire</h1>
+      <p id="dfact">DoorDash agreed to buy Instacart for $65 per share.<br>Shareholder and regulatory approvals are pending.</p>
+      <p class="grocery-tally"></p></div></section>`;
+    s7Update(true);
+    return;
+  }
   const cols = ['acquire', 'merge', 'ally'].map((k) => {
     const o = DRILL.options[k];
     const row = (txt, kind, i, sign) => `<div class="dr ${kind}" data-k="${k}" data-t="${kind === 'pro' ? 'pros' : 'cons'}" data-i="${i}"><i class="fill"></i><span class="tx"><em>${sign}</em><span class="tt">${esc(txt)}</span></span><b class="nn">0</b></div>`;
-    return `<div class="dcol rv" style="--c:${KCOL[k]}"><h3>${esc(o.label)}</h3>${o.pros.map((t, i) => row(t, 'pro', i, '+')).join('')}<div class="dsep"></div>${o.cons.map((t, i) => row(t, 'con', i, '−')).join('')}</div>`;
+    return `<div class="dcol" style="--c:${KCOL[k]}"><h3>${esc(o.label)}</h3>${o.pros.map((t, i) => row(t, 'pro', i, '+')).join('')}<div class="dsep"></div>${o.cons.map((t, i) => row(t, 'con', i, '−')).join('')}</div>`;
   }).join('');
-  screen().innerHTML = `<div class="s7">
-    <div class="dtop rv">
-      <div class="dlead"><div class="dhead"><div class="dtag">STRATEGY DRILL</div><div class="dlogos">${logoArt('doordash')}<span class="mplus">+</span>${logoArt('instacart')}</div></div><div class="dmid" id="dmid"><div class="dtask" id="dtask">${esc(DRILL_ASK)}</div><div class="dfact" id="dfact"></div></div></div>
+  screen().innerHTML = `<div class="s7" data-stage="open">
+    <div class="dtop">
+      <div class="dlead"><div class="dhead"><div class="dtag">STRATEGY DRILL</div><div class="dlogos">${logoArt('doordash')}<span class="mplus">+</span>${logoArt('instacart')}</div></div><div class="dmid" id="dmid"><div class="dtask" id="dtask">${esc(DRILL_ASK)}</div><div class="dfact" id="dfact">Choose one reason for and one against each option.</div></div></div>
       <div class="dright"><div class="dq"><div id="qr2"></div></div><div class="dcnt"><b id="dcount">0</b><span id="dcntl">answers in</span></div></div>
     </div>
     <div class="board">${cols}</div>
-    <div class="dintro">${drillArt()}</div>
-    <div class="fin rv" id="fin"><div class="lab">FINAL PICK</div><div class="race"><div data-f="acquire" style="--c:${KCOL.acquire}"></div><div data-f="merge" style="--c:${KCOL.merge}"></div><div data-f="ally" style="--c:${KCOL.ally}"></div></div></div></div>`;
+    <div class="fin" id="fin"><div class="lab">FINAL PICK</div><div class="race"><div data-f="acquire" style="--c:${KCOL.acquire}"></div><div data-f="merge" style="--c:${KCOL.merge}"></div><div data-f="ally" style="--c:${KCOL.ally}"></div></div></div></div>`;
   drawJoinQR('#qr2', 84);
   // a row that would still need 3 lines at 28 px gets 26 px (two lines), so nothing is clipped
   $$('.dr').forEach((el) => { const tt = $('.tt', el); if (tt && tt.offsetHeight > 28 * 2 + 4) el.classList.add('tight'); });
-  const t = newTl();
-  // the deal's art (manifest drill.delivery: the delivery bag and the cart at a crossroads) opens the drill, then the
-  // board comes in under it. Part of the build: the first → shows the board at once.
-  if (t) {
-    t.fromTo('.dintro', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(1.6)' }, 0);
-    t.to('.dintro', { opacity: 0, scale: 1.08, duration: 0.45, ease: 'power2.in' }, 1.9);
-  }
-  rv(t, '.dtop', 1.9, { y: -20 });
-  rv(t, '.dcol', 2.2, { s: 0.2, y: 40 });
-  rv(t, '.fin', 2.9, { y: 20 });
-  seekIfNeeded(t);
-  drill.debrief = false;
   if (S.mountDone) showDebrief(false);
-  factCycle(0);
   s7Update(true);
 }
-let factTimer = null;
-// The task line stays put under the tag; only the deal's two facts take turns beside it. The presenter's → (the
-// "Debrief" beat) turns the task into the debrief question, which asks for the exam move: compare all three.
-const DRILL_ASK = 'Weigh all three. Then pick.';
+const DRILL_ASK = 'On your phone: compare all three, then pick.';
 const DRILL_DEBRIEF = 'Hands up: why your pick over the others?';
 const drill = { debrief: false };
 function showDebrief(anim) {
@@ -839,57 +909,26 @@ function showDebrief(anim) {
   if (anim && g) { g.fromTo(el, { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.45, ease: 'back.out(2)' }); sound.sfx('flip'); }
 }
 function drillBeat() {
-  if (drill.debrief || S.view?.drill?.revealed || !$('#dtask')) return false;
+  if (drillStage() !== 'open' || drill.debrief || S.view?.drill?.revealed || !$('#dtask')) return false;
   finishTl();
   showDebrief(true);
   return true;
 }
-const drillLabel = () => (!drill.debrief && !S.view?.drill?.revealed && $('#dtask') ? 'Debrief' : '');
-// The facts (data.js DRILL.facts) take turns beside the task line, at most two lines each at 28 px. A fact that
-// would need a third line takes its turns one sentence at a time (factChunks), so it never pushes the task line up
-// or runs into the board.
-let factList = [];
-function measureFacts() {
-  const el = $('#dfact');
-  const items = DRILL.facts || [];
-  if (!el || !el.clientWidth) return items.slice();
-  const keep = el.textContent;
-  const lh = parseFloat(getComputedStyle(el).lineHeight) || 28;
-  // the line boxes, not the ink: two lines of 28 px are 56 px whatever the letters hang below the line
-  const fits = (txt) => { el.textContent = txt; return el.offsetHeight <= lh * 2 + 1; };
-  const out = factChunks(items, fits);
-  el.textContent = keep;
-  return out;
-}
-function factCycle(i) {
-  clearTimeout(factTimer);
-  const el = $('#dfact');
-  if (!el) return;
-  if (!i) factList = measureFacts();
-  const items = factList;
-  if (!items.length) return;
-  const g = gsap();
-  el.textContent = items[i % items.length] || '';
-  // a fade only: a slide would push the second line into the board for a moment
-  if (g && i > 0) g.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.5 });
-  if (items.length > 1) factTimer = setTimeout(() => factCycle(i + 1), 7000);
-}
+const drillLabel = () => (drillStage() === 'open' && !drill.debrief && !S.view?.drill?.revealed && $('#dtask') ? 'Debrief' : '');
 let lastCount = -1;
 function s7Update(first) {
+  const slide = $('.s7');
+  if (!slide) return;
+  if (slide.dataset.stage === 'released') {
+    const f = S.view?.drill?.finals || {};
+    const line = 'Class picks · Acquire ' + (f.acquire || 0) + ' · Merge ' + (f.merge || 0) + ' · Ally ' + (f.ally || 0);
+    const el = $('.grocery-tally', slide);
+    if (el.textContent !== line) el.textContent = line;
+    return;
+  }
   if (!$('#dcount')) return;
   const tally = (S.view && S.view.drill) || null;
   if (!tally) return;
-  if (tally.revealed) {
-    const task = $('#dtask');
-    clearTimeout(factTimer);
-    if (task && !task.classList.contains('answer')) {
-      task.textContent = 'Real life: ' + DRILL.options[DRILL.answer.final].label;
-      task.classList.remove('debrief');
-      task.parentElement.classList.remove('debrief');
-      task.classList.add('answer');
-      $('#dfact').textContent = DRILL.answer.summary;
-    }
-  }
   const count = tally.count || 0;
   const dc = $('#dcount');
   const dl = $('#dcntl');
@@ -936,7 +975,7 @@ function s8Mount() {
       <div class="wbar rv"><div class="wfill" id="wfill"></div><div class="wmark" style="left:${bench}%"><u></u><span>Benchmark: ${bench}%</span></div></div>
       ${tally}
     </div>
-    <div class="wfoot"><div class="ex rv">Weigh all three options. Then pick and defend your choice.</div><div class="back rv">Thanks for playing.</div><div class="snote8 rv">${esc(SOURCES_NOTE)}</div></div></div>`;
+    <div class="wfoot"><div class="ex rv">Choose the deal whose benefits justify its price and risks.</div><div class="back rv">Thanks for playing.</div><div class="snote8 rv">${esc(SOURCES_NOTE)}</div></div></div>`;
   const t = newTl();
   rv(t, '.wl', 0, { y: 20, s: 0.4 });
   rv(t, '.wnum', 0.3, { scale: 0.5, y: 0, ease: 'back.out(1.7)', d: 0.8 });
@@ -976,14 +1015,14 @@ function s8Update() {
 /* ================= registry ================= */
 export const screens = [
   { mount: s0Mount, update: () => s0Update(false), onEvent: s0Event },
-  { mount: s1Mount, beat: hookBeat, beatLabel: hookLabel, buildPass: 1 },
-  // the rules end on their key line (5 minutes, one deal per company): the first → always just finishes the build
+  { mount: s2Mount, buildPass: 1 },
+  // the rules end on their key line (the market duration and one deal per company): the first → always just finishes the build
   { mount: s2Mount, buildPass: 1 },
   { mount: s3Mount, update: () => s3Update(false), onEvent: s3Event, tick: s3Tick },
   { mount: s4Mount, update: s4Update },
-  { mount: () => mirrorMount(0), beat: mirrorBeat, beatLabel: mirrorLabel },
-  { mount: () => mirrorMount(1), beat: mirrorBeat, beatLabel: mirrorLabel },
-  { mount: s7Mount, update: () => s7Update(false), beat: drillBeat, beatLabel: drillLabel },
+  { mount: () => mirrorMount(0), beat: mirrorBeat, previousBeat: mirrorPrevious, leave: mirrorLeave, beatLabel: mirrorLabel, buildPass: 0 },
+  { mount: () => mirrorMount(1), beat: mirrorBeat, previousBeat: mirrorPrevious, leave: mirrorLeave, beatLabel: mirrorLabel, buildPass: 0 },
+  { mount: s7Mount, needsMount: () => $('.s7')?.dataset.stage !== drillStage(), update: () => s7Update(false), beat: drillBeat, beatLabel: drillLabel },
   { mount: s8Mount, update: s8Update },
 ];
 export { markArt, KIND_EMOJI };

@@ -1,7 +1,7 @@
 // Art helper: reads assets/manifest.json (and assets/motion/manifest.json) and draws images with CSS/emoji fallbacks.
 // Every art box has a fallback underneath. When the real image loads (class "ok") the fallback hides; when the file or the
 // manifest is missing the fallback simply stays. Nothing here can throw.
-import { byId, esc, COMPANIES, ROLE_ART, ROLE_EMOJI, $$ } from './common.js';
+import { byId, esc, COMPANIES, ROLE_ART, ROLE_EMOJI, sceneLater, $$ } from './common.js';
 
 let M = {};
 let MOTION = {};
@@ -80,7 +80,7 @@ export function spinCan(root, id) {
   v.addEventListener('error', end);
   box.insertBefore(v, box.firstChild);
   try { const p = v.play(); if (p && p.catch) p.catch(end); } catch (e) { end(); }
-  setTimeout(end, 6000);
+  sceneLater(end, 6000);
 }
 // Logo for dark backgrounds. Fallback: the name in the company colour.
 export function logoArt(id, cls = '') {
@@ -143,7 +143,7 @@ function logoShape(img) {
 }
 // Images that finished loading before the hook ran (cache hits): mark them.
 export function sweepImages(root = document) {
-  $$('.art > img', root).forEach((img) => { if (img.complete && img.naturalWidth > 0) { img.parentElement.classList.add('ok'); logoShape(img); } });
+  $$('.art:not(.ok) > img', root).forEach((img) => { if (img.complete && img.naturalWidth > 0) { img.parentElement.classList.add('ok'); logoShape(img); } });
 }
 
 // Set CSS background variables for the full-bleed backgrounds, only if the file really loads.

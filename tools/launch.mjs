@@ -60,6 +60,9 @@ if (!dependenciesReady()) {
   writeFileSync(stamp, fingerprint);
 }
 
+// Also runs after a pull with an unchanged package lock.
+await import('./build-public.mjs');
+
 const lan = options.has('--lan');
 const hostArgs = [app.host, '--port', String(port)];
 if (lan) hostArgs.push('--lan');

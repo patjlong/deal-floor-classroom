@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>The Deal Floor</title>
 <link rel="stylesheet" href="present.css">
-<script>/* the desktop shortcut (?go=1) goes straight to the QR: never flash "Press any key to start" first */ if (/[?&]go=1(&|$)/.test(location.search)) document.documentElement.classList.add('go1');</script>
+<link rel="stylesheet" href="game-refresh.css">
+<script>/* the desktop shortcut (?go=1) skips the title screen: never flash "Press any key to start" first */ if (/[?&]go=1(&|$)/.test(location.search)) document.documentElement.classList.add('go1');</script>
 <script defer src="../assets/vendor/gsap.min.js"></script>
 <script defer src="../assets/vendor/qrcode.min.js"></script>
 <script defer type="module" src="present.js"></script>
@@ -14,7 +15,7 @@
 <div id="viewport">
   <div id="stage" class="sc-stage">
     <div id="bg"><div class="bgimg a"></div><div class="bgimg b"></div><div class="beams"></div><div class="vig"></div></div>
-    <div id="screen"></div>
+    <div id="screen" tabindex="-1"></div>
     <div id="fx"></div>
     <div id="motion"></div>
     <div id="wipe"></div>
@@ -25,8 +26,17 @@
     <div id="toast"></div>
     <div id="joinbox" hidden></div>
     <div id="manual" hidden></div>
+    <button id="awardBonus" class="chipbtn" type="button" aria-haspopup="dialog" hidden>Award bonus</button>
     <button id="rehearsalFill" class="chipbtn" type="button" aria-pressed="true" hidden>Auto-fill on Next: On</button>
-    <button id="endGame" class="chipbtn" type="button" hidden>End game &amp; exit</button>
+    <button id="endGame" class="chipbtn" type="button">Exit (Esc)</button>
+    <nav id="presentNav" aria-label="Presenter controls" hidden>
+      <span id="coldBackCue" hidden><kbd>←</kbd> / PgUp Back</span>
+      <span id="coldNextCue"><kbd>→</kbd> / PgDn <span id="coldNextLabel">Next</span></span>
+      <span><kbd>F</kbd> Full screen</span>
+      <button type="button" class="chipbtn" id="lessVote" aria-label="Remove 30 seconds" hidden>-30s</button>
+      <button type="button" class="chipbtn" id="moreVote" aria-label="Add 30 seconds" hidden>+30s</button>
+      <button type="button" class="chipbtn" id="pourBtn" hidden>Play pour</button>
+    </nav>
     <div id="start">
       <video id="introv" muted playsinline hidden></video>
       <div class="st-center">
@@ -36,6 +46,12 @@
         <button id="startBtn" type="button">START</button>
         <div class="st-hint">Press any key to start</div>
       </div>
+      <section id="opening" hidden>
+        <div id="storyArt"></div><h1 tabindex="-1"></h1>
+        <p id="casePrompt"></p>
+        <strong id="dealOptions">Buy / Merge / Team up</strong>
+        <p id="neighbor">Pick one. Give your neighbor a reason.</p>
+      </section>
       <div id="st-choice" hidden>
         <h2 id="ch-title"></h2>
         <p id="ch-sub"></p>
@@ -52,6 +68,16 @@
       </div>
     </div>
   </div>
+  <dialog id="bonusDialog" aria-labelledby="bonusTitle" aria-describedby="bonusDescription">
+    <h2 id="bonusTitle">Award bonus</h2>
+    <p id="bonusDescription">Give a group +1 for each observed reason, once per reason. Use Undo to remove a point.</p>
+    <label for="bonusGroup">Group</label>
+    <select id="bonusGroup" autofocus><option value="">Choose a group</option></select>
+    <p id="bonusTotal"></p>
+    <ul id="bonusReasons"></ul>
+    <p id="bonusStatus" role="status"></p>
+    <form method="dialog"><button class="chipbtn" type="submit">Close</button></form>
+  </dialog>
   <dialog id="endDialog" aria-labelledby="endTitle" aria-describedby="endDescription">
     <form method="dialog">
       <h2 id="endTitle">End this game?</h2>

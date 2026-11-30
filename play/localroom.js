@@ -36,28 +36,41 @@ export function connect({ room, dev, onState, onStatus }) {
       R.state = r.state; R.push();
       return { ok: r.ok !== false, reason: r.reason, code: r.code };
     };
-    setInterval(() => {
+    R.advance = () => {
       R.state = tick(R.state, Date.now());
       if (R.state.bots && R.state.bots.on) for (const m of botStep(R.state, Date.now(), makeRng(Date.now()))) R.state = handle(R.state, m, Date.now()).state;
       R.push();
-    }, 400);
-    window.__lr = {
-      admin: (m) => R.run({ t: 'admin', ...m }),
-      state: () => R.state,
-      send: (m) => R.run(m),
     };
   }
   const sub = { dev, onState };
   R.subs.add(sub);
-  setTimeout(() => {
+  if (R.timer == null) R.timer = setInterval(R.advance, 400);
+  const run = (msg) => R.subs.has(sub) ? R.run(msg) : { ok: false, reason: 'Connection closed.' };
+  window.__lr = {
+    admin: (m) => run({ t: 'admin', ...m }),
+    state: () => R.state,
+    send: run,
+  };
+  const start = setTimeout(() => {
     R.state = setConnected(R.state, dev, true, Date.now());
     onStatus && onStatus('up');
     R.push();
   }, 150);
   return {
-    send: async (msg) => R.run({ ...msg, dev }),
-    admin: async (msg) => R.run({ t: 'admin', ...msg }),
-    close() { R.subs.delete(sub); R.state = setConnected(R.state, dev, false, Date.now()); R.push(); },
+    send: async (msg) => run({ ...msg, dev }),
+    admin: async (msg) => run({ t: 'admin', ...msg }),
+    close() {
+      clearTimeout(start);
+      if (!R.subs.delete(sub)) return;
+      R.last.delete(sub);
+      if (!R.subs.size) {
+        clearInterval(R.timer);
+        R.timer = null;
+      }
+      if ([...R.subs].some((s) => s.dev === dev)) return;
+      R.state = setConnected(R.state, dev, false, Date.now());
+      R.push();
+    },
   };
 }
 export async function createRoom() { return { room: 'TEST', key: 'k' }; }

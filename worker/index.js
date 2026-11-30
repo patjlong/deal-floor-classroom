@@ -18,6 +18,10 @@ const ACTIONS = new Set(['ws', 'msg', 'poll', 'info']);
 const HOUR = 3600000;
 
 async function createRoom(request, env) {
+  const intros = new URL(request.url).searchParams.getAll('intro');
+  if (intros.length > 1 || (intros.length && !['beverage', 'food-truck'].includes(intros[0]))) {
+    return json({ ok: false, reason: 'Invalid intro.' }, 400);
+  }
   const ip = env.LOCAL_HOST ? 'local' : request.headers.get('CF-Connecting-IP') || 'unknown';
   const max = Math.max(1, parseInt(env.ROOMS_PER_HOUR, 10) || 10);
   const gate = await env.LIMIT.get(env.LIMIT.idFromName('global')).hit(ip, max, HOUR);
@@ -29,7 +33,7 @@ async function createRoom(request, env) {
     const room = randomCode();
     const key = randomKey();
     const stub = env.ROOM.get(env.ROOM.idFromName(room));
-    const made = await stub.init(room, await sha256Hex(key));
+    const made = await stub.init(room, await sha256Hex(key), intros[0] || null);
     if (made) return json({ ok: true, room, key });
   }
   return json({ ok: false, reason: 'Could not make a room. Try again.' }, 503);

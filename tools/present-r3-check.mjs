@@ -1,7 +1,7 @@
 // THE DEAL FLOOR: presenter round 3 checks.
 //   node tools/present-r3-check.mjs                                   unit checks of present/logic.js only (no server)
 //   node tools/present-r3-check.mjs --url http://localhost:8962 [--out DIR]   also drives /present (Playwright Chromium):
-//     demo pages (hook beat, - confirm, every group dealt, follow signals, wrap refresh, stamp fit, risk cards, mirror
+//     demo pages (legacy Rules, - confirm, every group dealt, follow signals, wrap refresh, stamp fit, risk cards, mirror
 //     chips, drill task line, ranking note, floor pills) and a live room (START stalls, Practice with bots in a class
 //     lobby, - ending the window with the buzzer, a second presenter page following the reveal and the mirror answer).
 import {
@@ -66,7 +66,7 @@ async function unit() {
   check(followSignal([ev('all')], 4, ids, 4, big, big) === null, 'already on the ranking: nothing');
   check(followSignal([ev('all')], 4, ids, 1, big, 200) === null, 'a page that just pressed a key is not pulled');
   check(JSON.stringify(followSignal([ev('all')], 5, ids, 4, big, big)) === '{"beat":true}', "'all' on a mirror: show the answer");
-  check(JSON.stringify(followSignal([ev('all')], 1, ids, 0, big, big)) === '{"beat":true}' && JSON.stringify(followSignal([ev('all')], 7, ids, 0, big, big)) === '{"beat":true}', "'all' on the hook and the drill: the second beat");
+  check(followSignal([ev('all')], 1, ids, 0, big, big) === null && JSON.stringify(followSignal([ev('all')], 7, ids, 0, big, big)) === '{"beat":true}', "Only the drill has a second beat here");
   check(followSignal([ev('all')], 5, ids, 4, 300, big) === null, 'a beat signal right after a step change is ignored (it may be the ranking one)');
   check(followSignal([ev('all')], 3, ids, 0, big, big) === null && followSignal([{ type: 'deal' }], 4, ids, 0, big, big) === null, 'other steps and other events: nothing');
 
@@ -131,33 +131,9 @@ async function browser() {
     D.applyView(v);
   }, { fn, evs });
 
-  // ---- hook: the first → during the build never skips the question; the answer is a second beat
   {
     const p = await open('?demo=1');
-    await sleep(5600);
-    check(/Show all/.test(await hint(p)), 'hook at 5.6 s: the hint still says Show all (not "The rules")');
-    await p.keyboard.press('ArrowRight');
-    await sleep(700);
-    const op = await p.evaluate(() => getComputedStyle(document.querySelector('.s1 .hands')).opacity);
-    check((await step(p)) === 1 && Number(op) > 0.95, 'hook: → at 5.6 s finishes the build and shows "Hands up" (step stays 1)');
-    check(/Answer/.test(await hint(p)), 'hook: the hint now says → Answer');
-    await p.keyboard.press('ArrowRight');
-    await sleep(700);
-    const ans = await p.evaluate(() => { const h = document.querySelector('.s1 .hands'); return h.classList.contains('answered') && /70%/.test(h.textContent); });
-    check(ans && (await step(p)) === 1, 'hook: the second → shows "Benchmark: 70% fail." in the same box');
-    await shot(p, 'r3-hook-answer');
-    check(/The rules/.test(await hint(p)), 'hook: then the hint says → The rules');
-    await p.keyboard.press('ArrowRight');
-    await sleep(800);
-    check((await step(p)) === 2, 'hook: the third → goes to the rules');
-    // ← to the hook: it mounts finished, answer shown, so one → moves on again
-    await sleep(800);
-    await p.keyboard.press('ArrowLeft');
-    await sleep(900);
-    check((await step(p)) === 1 && await p.evaluate(() => document.querySelector('.s1 .hands').classList.contains('answered')), 'hook reached by ←: shown finished, with the answer');
-    await p.keyboard.press('ArrowRight');
-    await sleep(700);
-    check((await step(p)) === 2, 'hook reached by ←: one → moves to the rules');
+    check(await p.locator('.s2').isVisible(), 'Legacy step 1 shows Rules');
     await p.close();
   }
 

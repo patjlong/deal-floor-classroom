@@ -8,7 +8,7 @@ The lesson started with a question about how to teach the difference between mer
 
 The five roles apply the prep video's strategy, financing, due diligence, integration and legal preparation steps. Communication is the shared sixth step. Real examples follow the simulation so the class can compare a game score with how a company actually acted. The final drill repeats the same reasoning sequence on a new case.
 
-Three design choices make the exercise fit one class meeting. Group discussion makes private role information useful. A five-minute clock limits the market. A shared reveal turns completed deals into examples the class can explain. The individual drill gives each student a chance to apply the lesson after the team activity. [Learning source map](LEARNING-SOURCES.md)
+Three design choices make the exercise fit one class meeting. Group discussion makes private role information useful. A ten-minute clock limits the market. A shared reveal turns completed deals into examples the class can explain. The individual drill gives each student a chance to apply the lesson after the team activity. [Learning source map](LEARNING-SOURCES.md)
 
 ## Source map
 

@@ -87,7 +87,7 @@ class Phone {
     const v = this.view;
     this.busy = true;
     try {
-      if (v.phase === 'drill' && !this.drilled) {
+      if (v.phase === 'drill' && v.drill?.stage === 'open' && !this.drilled) {
         this.drilled = true;
         const picks = {};
         for (const k of ['acquire', 'merge', 'ally']) picks[k] = { pro: Math.floor(Math.random() * 4), con: Math.floor(Math.random() * 4) };
@@ -268,6 +268,7 @@ async function main() {
   await adminStep(5);
   await adminStep(6);
   await adminStep(7);
+  await presenter.admin({ op: 'drillOpen' });
   const want = Math.floor((N_WS + N_POLL) * 0.95);
   await waitFor('drill answers', () => presView.drill.sent >= want, 15000);
   log('drill answers:', presView.drill.sent, 'of', phones.length);
