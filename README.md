@@ -29,7 +29,7 @@ The market and phone-card shots use the app's demo views (`/present/?demo=3`, `/
 
 A strategic management class has to feel the difference between buying a company, merging, and teaming up, and it has to happen in one meeting. Slides make that difference easy to nod at. A short market makes a team spend information that the other roles cannot see, then live with the score. I used recognizable companies so the debrief can set a game result next to a deal those firms actually announced.
 
-AI-assisted concept art supplied backgrounds and illustrated objects, and the motion clips were rendered in Blender ([how it was built](docs/HOW-IT-WAS-BUILT.md)). I directed the lesson, the rules, and what the room is allowed to see. This repository's commits do not name a coding assistant.
+AI-assisted concept art supplied backgrounds and illustrated objects, and the motion clips were rendered in Blender ([how it was built](docs/HOW-IT-WAS-BUILT.md)). I directed the lesson, the rules, and what the room is allowed to see. Claude Code helped write the code; I designed the rules and reviewed every change.
 
 More on what I was practicing: [REFLECTION.md](REFLECTION.md).
 
