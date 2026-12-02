@@ -35,7 +35,7 @@ More on what I was practicing: [REFLECTION.md](REFLECTION.md).
 
 Claude Code helped write the code; I designed the rules and reviewed every change. AI-assisted concept art supplied backgrounds and illustrated objects, and the motion clips were rendered in Blender ([how it was built](docs/HOW-IT-WAS-BUILT.md)). I directed the lesson, the rules, and what the room is allowed to see.
 
-This portfolio copy was prepared by Grok, independently reviewed by Gemini through Antigravity, and orchestrated and leak-screened by Claude Code, with me directing and approving.
+This portfolio copy was prepared by Grok, reviewed by Gemini through Antigravity, and orchestrated and leak-screened by Claude Code, with me directing and approving.
 
 Across my projects I combine several assistants and local models (Claude Code, Codex, Gemini through Antigravity, Grok, and local Qwen and Inkling models) instead of relying on one.
 
