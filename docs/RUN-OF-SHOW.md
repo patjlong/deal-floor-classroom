@@ -80,7 +80,7 @@ Fictional case. Projector lead advances; floor lead narrates. Use Right/PageDown
 
 **Projector lead / cue:** At 10:00, press Right/PageDown or click **START** to open normal Join in the same room and QR. Restart the pacing clock at 0:00 when Join appears and invite the concurrent groups. If transition fails, pause and verify the displayed room before asking anyone to rejoin.
 
-## 0:00–1:30 · Join
+## 0:00-1:30 · Join
 
 **Projector lead:** “Scan the QR and choose your discussion-group number. Pick one company together. Everyone in your group uses the same number. Keep this tab open throughout.”
 
@@ -88,7 +88,7 @@ Fictional case. Projector lead advances; floor lead narrates. Use Right/PageDown
 
 **Advance** with `→` when groups are ready. Press `J` to show the large QR and room code for a late arrival. Press `J` again to return to the slide.
 
-## 1:30–3:30 · Rules
+## 1:30-3:30 · Rules
 
 **Projector lead:** “Buy to take control. Merge to combine and work out joint leadership. Team up through a contract, a stake or a joint venture. Each company gets one deal. Decide whether the benefit is worth what you pay and the risks you take.”
 
@@ -96,7 +96,7 @@ Fictional case. Projector lead advances; floor lead narrates. Use Right/PageDown
 
 Press `→` to start the ten-minute market. A press during an animation may complete the animation first. Read the cue before pressing again.
 
-## 3:30–13:30 · Ten-minute market
+## 3:30-13:30 · Ten-minute market
 
 **Projector lead:** “Spend the first 30 seconds sharing information. Pick one capability you need, then find a company that offers it. Consider whether a partnership gives you enough. Tap **Make an offer** when your team is ready.”
 
@@ -106,7 +106,7 @@ Press `→` to start the ten-minute market. A press during an animation may comp
 
 **Clock.** `P` pauses or resumes. `+` and `−` adjust 30 seconds. To end early, use `→`, read the confirmation if shown, and press again after a beat. Otherwise the buzzer and first reveal happen automatically.
 
-## 13:30–16:55 · Reveal and rank
+## 13:30-16:55 · Reveal and rank
 
 Wait for each outcome stamp before speaking. Give each deal about 25 seconds, including the reveal, then press `→` for the next deal. The press after the last deal opens ranking.
 
@@ -126,7 +126,7 @@ Wait for each outcome stamp before speaking. Give each deal about 25 seconds, in
 
 **Read the team ranking.** The deal score is the base. The first three eligible closes add +3, +2, and +1. Floor points come from presenter awards. Read proposals started, offers sent, and deals closed separately. A discussion cue flags two or more proposals with zero or one close. Ask what stopped an offer or what made a later try different. Give floor points for observed behaviors. Use the ranking’s scroll area if more rows extend below the screen.
 
-## 16:55–18:25 · Two case discussions
+## 16:55-18:25 · Two case discussions
 
 **Crocs and HEYDUDE.** Ask, “What can hurt a promising acquisition? In December 2021, Crocs announced a $2.5 billion deal for HEYDUDE, a second comfortable casual shoe brand. It closed in February 2022. Crocs planned to grow HEYDUDE through its global marketing, distribution and buying scale. What growth would justify paying $2.5 billion?” Take one answer. Press `→` when it says **Show report card**. Read the outcome: “HEYDUDE sales fell 13.3 percent to $715 million. Crocs recorded a $737 million noncash write-down: $430 million on the trademark and $307 million on goodwill.” Ask, “Which growth assumptions would you revisit? What evidence would you seek about integration?” Hand off with, “When should a bidder stop raising its price?” The slide cites the Crocs acquisition announcement, Dec 2021, and the Crocs FY2025 Form 10-K. [Crocs results](https://investors.crocs.com/news-and-events/press-releases/press-release-details/2026/Crocs-Inc--Reports-Fourth-Quarter-and-Full-Year-2025-Results-Issues-First-Quarter-and-Full-Year-2026-Outlook/)
 
@@ -134,7 +134,7 @@ Wait for each outcome stamp before speaking. Give each deal about 25 seconds, in
 
 On either case outcome, press Left/PageUp to return to that case?s question. Right/PageDown reveals the outcome again.
 
-## 18:25–21:25 · Individual strategy drill
+## 18:25-21:25 · Individual strategy drill
 
 Press `→` to open the drill on the projector and phones. **Projector lead:** “Reopen the same tab. Tap Start. For each of Acquire, Merge and Ally, choose one reason for and one against. Compare the three and tap your final choice. Check for **Sent!**.” If Next is locked, students have a missing reason. They can revise before reveal.
 
@@ -144,7 +144,7 @@ When the count settles, `→` opens the debrief prompt. **Floor lead:** Ask two 
 
 Each matching phone shows one green **Matched the real deal!** card with **Show this screen for candy.** The card stays available on Wrap until the room ends. A different pick gets **Different from the real deal**. A phone without a submission gets **Real-world answer**. A different pick can be well argued. The drill rewards comparing trade-offs.
 
-## 21:25–23:00 · Wrap and close
+## 21:25-23:00 · Wrap and close
 
 Press `→` for Wrap. “Compare all three choices, give a reason for and against each, then pick and defend your choice. What would change your mind?” Thank the class and hand back to the instructor.
 

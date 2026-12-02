@@ -25,7 +25,7 @@ flowchart LR
 
 1. Install and test the game once using [first-time setup](SETUP.md). Stop the local test server when finished.
 2. Open a terminal in the project folder and run `node tools/launch.mjs --lan`. The launcher prints possible host addresses. Pick the IPv4 address for the host network the phones can reach.
-3. Open that address followed by `/present/`, such as `http://192.168.1.40:8787/present/`. The presenter builds its QR from the browser address. A QR using `127.0.0.1` works only on the device where it was opened.
+3. Open that address followed by `/present/`, such as `http://<lan-address>:8787/present/`. The presenter builds its QR from the browser address. A QR using `127.0.0.1` works only on the device where it was opened.
 4. Scan from a separate phone and confirm that the correct room loads. Join a group, pick a company, and check that it appears on the projector. Use the four-letter code on the player page if scanning is awkward.
 
 Guest or campus Wi-Fi can isolate peers. If the host page works and the phones cannot reach the address, check that everyone is on the same network and that the firewall allows incoming connections on port 8787. Use an approved alternate network or the facilitator guide's spoken fallback if peer traffic remains blocked.
