@@ -1,5 +1,29 @@
 # Reflection
 
+## Why I built it
+
+I built The Deal Floor for a JMU strategic management class. The activity left the first 10 to 15 minutes to groups already presenting. The exam is merge, acquire, or ally, so the game ends on that drill. Of four scored concepts, Deal Floor was lowest, 5 to 5.5 against 8 to 8.5 for the top, and I chose it with real companies students would recognize. A short market makes a team spend facts the other roles cannot see.
+
+Version 1 was GitHub Pages plus an ntfy.sh relay, one phone per group. Per-IP limits could not serve every student's phone behind one campus NAT address. A Cloudflare quick tunnel came next, with long polling, because quick tunnels have no server-sent events and allow 200 in-flight requests. That night I dropped the laptop server so startup was one link and Start. The room moved to Cloudflare Workers, one Durable Object per room. Vercel was rejected: stateless functions, a 300 second cap on the free plan. This copy runs on Miniflare.
+
+## What went wrong and what I did
+
+The notes said all 17 review findings were fixed. Codex CLI v0.172.0 had to cite evidence a fix remained broken, and marked 4: a held Left key could end the deal window, a failed lookup could resume an old rehearsal, a failed reveal lacked a retry, and bots-off could count bot votes. Repairs batch removals, drop bot votes before re-tally, cut stalled POSTs after 8 seconds, block held keys, and make START ask when lookup fails.
+
+The check went from 2 bot deals to 1 only after 1,000 games, 81 percent on the new engine and 82 on the old. Waits now respect the 800 ms tap lock and the 600 ms confirm gap. When 300-game sims had a mean right at 30 percent, a 1,200-game run met all targets. Phones still import the shared company file, so devtools can read every hidden risk card. That limit is open.
+
+## How I keep AI-written code honest
+
+Claude Code built the engine, server, projector, and phone app. Codex did the art, the procedural audio, and the release hardening. Grok and Higgsfield made imagery and logos, and Blender rendered the motion clips. Review was three Claude passes plus Codex, with a skeptic check on each finding. This copy was prepared by Grok, reviewed by Gemini through Antigravity, and leak-screened by Claude Code.
+
+I am a business information systems student without a computer science degree, and not a deeply technical person. I can read view rules like a schema, and I set what each role sees. Most JavaScript was not written, or fully reviewed, line by line, by me.
+
+On December 2, 2026, npm test passed 240 tests on Node.js 22.22.2. When a staged apply timed out, Codex switched to proxy-free curl. A later activation matched 13 of 13 disk hashes and 12 of 12 asset hashes read-only.
+
+## What I'd do differently
+
+My course supplement and the repo README still name different tools, and comments cite a missing SPEC.md. A path without slashes left stray files until .assetsignore returned 404. The live class service is retired at my request, and I show this local copy.
+
 ## Skills applied
 
 - Realtime multiplayer on one authority: a Cloudflare Worker in front of a Durable Object, run locally with Miniflare so a classroom does not need a Cloudflare account.
@@ -10,22 +34,3 @@
 - Split clients: a GSAP projector and a phone UI that only render the view the room sends.
 - `node:test` for rules and protocol, plus Playwright scripts for a full room when I want a browser pass.
 - Teaching content with sources: company facts, case links, and a separate credits file so brand marks are not mistaken for MIT-licensed code.
-
-## What I learned
-
-- Private information is the mechanic, not a coat of paint. If every phone saw every fact, the negotiation would be a form. Splitting CEO, CFO, diligence, integration, and board notes is what makes a group talk.
-- The server has to be the clock and the vote counter. A phone tab that locks or falls back to polling will otherwise look "present" and stall the room, or drop out and change the majority. The room keeps its own idea of who is still here.
-- A buy and a merge cannot be scored so that one structure always wins, or the lesson answers itself. The weights are a teaching model, and I had to check them with simulated deals instead of trusting the first formula.
-- Rehearsals changed the product. The build notes record solo runs, multi-phone tests, and a two-person walk-through, then dismissible phone directions, clearer drill feedback, and a final action that updates every device. A later pass removed animated strips on the projector so the board stayed readable.
-- Demo views (`?demo=`) are what make the projector and the phone checkable without seating a class. They are still not a substitute for one real room on the host, because the Durable Object is where keys, timers, and disconnects actually meet.
-- The design notes call a file `SPEC.md` that this public repository does not contain. Comments that point at a missing spec are a trap for the next person, including future me.
-
-## Real-world use and career relevance
-
-The classroom is small. The shape is the same one I keep seeing in real systems: many clients, one authority, and a rule for what each client is allowed to know.
-
-A phone that can see another team's diligence notes is an access-control bug, the same class of bug as an API that returns another tenant's record. Keeping the presenter key out of the QR link is the same habit as keeping an admin credential out of a shared URL. The long-poll fallback is an availability choice: a locked phone or a hostile network should degrade, not fork the game.
-
-I also had to separate a teaching model from a claim about the world. Fit points are not a valuation, and a card that matches an announced acquisition does not mean that deal was wise. That line matters in GRC and in any AI-assisted product: show the source, label the model, and do not let a polished board sound like an audit opinion.
-
-Running Durable Objects on a laptop with Miniflare, with tests that never touch a live account, is the same pattern I want for agent and workflow prototypes: local, repeatable, and explicit about which secrets and which networks are in scope.
