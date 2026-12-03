@@ -11,7 +11,7 @@
 | 13:30 | Wait for stamp. Fit × Keeps − Price − Risks. `→` each deal, then ranking. | “Eyes up. Your phone shows your result.” Ask one group why it passed or succeeded. Speed points are +3/+2/+1. Award +1 per observed reason. |
 | 16:55 | Crocs: **Show report card**. Netflix: **Reveal the Netflix decision**. Left/PageUp from either outcome returns to its question. | Ask what growth justifies the Crocs price and where Netflix should set its bid ceiling. |
 | 18:25 | Tell the grocery story, then press Right at **Open QR and voting**. Check **Sent!**, then advance to **Debrief** and **Reveal real-world choice**. | Ask for trade-offs. The projector shows gold **Acquire**. Check each matching phone?s green **Show this screen for candy.** card on the reveal or Wrap. |
-| 21:25–23:00 | Wrap. After hand-back, **End game & exit** → confirm. | “Compare all three. Give pros and cons. Pick one and defend it.” Check **Game ended**. |
+| 21:25-23:00 | Wrap. After hand-back, **End game & exit** → confirm. | “Compare all three. Give pros and cons. Pick one and defend it.” Check **Game ended**. |
 
 **Answer.** DoorDash announced a proposed **acquisition** of Instacart at $65/share, about $17B in equity value, and a 26% premium. Ask when less commitment could be preferable.
 
